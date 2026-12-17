@@ -66,6 +66,11 @@ android {
         abortOnError = true
     }
 
+    buildFeatures {
+        // Generate BuildConfig so BuildConfig.VERSION_NAME stays in sync with defaultConfig.versionName.
+        buildConfig = true
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

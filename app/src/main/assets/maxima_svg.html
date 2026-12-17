@@ -233,7 +233,7 @@ under test directory. The name of the file is sample-dynamic-2.html -->
   <!-- <div id="MathOutput" style="display:none">$$ {} $$</div> -->
   <div id="MathOutput" style="display: none">$$ {} $$</div>
   <div id="MathList" style="height: auto">
-    Maxima on Android 5.50.0-3<br>
+    Maxima on Android <span id="appVersion"></span><br>
     originally written by Yasuaki Honda, <br>
     forked and developed by Karen Kharatian,<br>
     powered by MathJax 2.7.9 for math rendering <br>
@@ -247,6 +247,15 @@ under test directory. The name of the file is sample-dynamic-2.html -->
     <br>
     (%i1)
   </div>
+  <script>
+    /* Sync the displayed app version with BuildConfig.VERSION_NAME from window.MOA. */
+    (function () {
+      var versionEl = document.getElementById("appVersion");
+      if (versionEl && window.MOA && window.MOA.getAppVersion) {
+        versionEl.textContent = window.MOA.getAppVersion();
+      }
+    })();
+  </script>
 
 </body>
 </html>

@@ -148,7 +148,7 @@ public class HTMLActivity extends AppCompatActivity {
 		webview.getSettings().setAllowFileAccess(true);
 		if (isAbout) {
 			final String appIconDataUrl = buildAppIconDataUrl();
-			// Expose theme state and the launcher icon synchronously so about.html can apply them before first paint.
+			// Expose theme state, launcher icon, and app version synchronously so about.html can apply them before first paint.
 			webview.addJavascriptInterface(new Object() {
 				@JavascriptInterface
 				public boolean isDarkMode() {
@@ -158,6 +158,11 @@ public class HTMLActivity extends AppCompatActivity {
 				@JavascriptInterface
 				public String getAppIconDataUrl() {
 					return appIconDataUrl;
+				}
+
+				@JavascriptInterface
+				public String getAppVersion() {
+					return BuildConfig.VERSION_NAME;
 				}
 			}, "MOA");
 		}

@@ -415,6 +415,12 @@ public class MaximaOnAndroidActivity extends AppCompatActivity implements
 		return ThemeHelper.isDarkMode(this);
 	}
 
+	/** Exposes BuildConfig.VERSION_NAME to maxima_svg.html so the banner stays synced with build.gradle.kts. */
+	@JavascriptInterface
+	public String getAppVersion() {
+		return BuildConfig.VERSION_NAME;
+	}
+
 	@Override
 	public void onConfigurationChanged(Configuration newConfig) {
 		super.onConfigurationChanged(newConfig);

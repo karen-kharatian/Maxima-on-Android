@@ -647,7 +647,7 @@
           })();
         </script>
         <div class="hero-heading">
-          <h1 class="app-title">Maxima on Android <span class="app-version">5.50.0-3</span></h1>
+          <h1 class="app-title">Maxima on Android <span class="app-version" data-app-version></span></h1>
           <p class="app-tagline">A fork of MoA by Yasuaki Honda, maintained and developed by Karen Kharatian.</p>
           <a class="repo-link" href="https://github.com/karen-kharatian/Maxima-on-Android">
             <span>https://github.com/karen-kharatian/Maxima-on-Android</span>
@@ -870,7 +870,7 @@
               <div class="license-meta">
                 <div class="license-title-row">
                   <span class="license-name">Maxima on Android</span>
-                  <span class="license-version">5.50.0-3</span>
+                  <span class="license-version" data-app-version></span>
                   <span class="meta-sep" aria-hidden="true">&middot;</span>
                   <span class="license-kind">GNU GPL v3 or later</span>
                 </div>
@@ -2364,12 +2364,27 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.</pre>
     </div>
 
     <footer class="page-footer">
-      Maxima on Android 5.50.0-3 &middot; GNU GPL v3 or later
+      Maxima on Android <span data-app-version></span> &middot; GNU GPL v3 or later
     </footer>
   </main>
 
   <script>
     (function () {
+      /* Sync all app version placeholders with BuildConfig.VERSION_NAME from window.MOA. */
+      try {
+        if (window.MOA && window.MOA.getAppVersion) {
+          var appVersion = window.MOA.getAppVersion();
+          if (appVersion) {
+            var versionEls = document.querySelectorAll("[data-app-version]");
+            for (var v = 0; v < versionEls.length; v++) {
+              versionEls[v].textContent = appVersion;
+            }
+          }
+        }
+      } catch (e) {
+        /* Ignore bridge errors when opened outside the Android WebView. */
+      }
+
       /* Toggle top-level About sections (Overview & Quick Guide, Contributors, Open Source Licenses). */
       var sectionButtons = document.querySelectorAll("[data-section-toggle]");
       for (var i = 0; i < sectionButtons.length; i++) {
