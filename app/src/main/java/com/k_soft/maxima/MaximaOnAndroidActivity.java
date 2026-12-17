@@ -623,6 +623,9 @@ public class MaximaOnAndroidActivity extends AppCompatActivity implements
 			@Override
 			public void run() {
 				editText.setText(text);
+				// Return focus from WebView to editText so the IME keeps editText's inputType (including the number row).
+				editText.requestFocus();
+				editText.setSelection(editText.getText().length());
 			}
 
 			public void settext(String tt) {
@@ -667,7 +670,15 @@ public class MaximaOnAndroidActivity extends AppCompatActivity implements
 		Matcher ma=pa.matcher(resString);
 		if (ma.find()) {
 			final String oText=ma.group(1).replace("\\'","'");
-			runOnUiThread(new Runnable() {@Override public void run() { editText.setText(oText); }});
+			runOnUiThread(new Runnable() {
+				@Override
+				public void run() {
+					editText.setText(oText);
+					// Return focus from WebView to editText so the IME keeps editText's inputType (including the number row).
+					editText.requestFocus();
+					editText.setSelection(editText.getText().length());
+				}
+			});
 			ClipboardManager clipboardManager = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
 			clipboardManager.setPrimaryClip(ClipData.newPlainText("text", oText));
 		}

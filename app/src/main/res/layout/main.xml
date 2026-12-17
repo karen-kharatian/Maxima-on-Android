@@ -56,6 +56,7 @@
             android:paddingHorizontal="8dp"
             android:paddingVertical="4dp">
 
+            <!-- Use textVisiblePassword so IMEs (e.g. Gboard) keep the dedicated number row visible without autocorrect. -->
             <MultiAutoCompleteTextView
                 android:id="@+id/editText1"
                 android:layout_width="0dp"
@@ -63,7 +64,7 @@
                 android:layout_weight="1"
                 android:imeOptions="actionSend"
                 android:importantForAutofill="no"
-                android:inputType="text|textFilter|textNoSuggestions"
+                android:inputType="text|textVisiblePassword|textNoSuggestions"
                 android:keepScreenOn="true"
                 android:maxLines="1"
                 android:minHeight="48dp"
