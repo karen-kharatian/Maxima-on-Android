@@ -106,6 +106,7 @@ public class ManualActivity extends AppCompatActivity implements OnTouchListener
 				}, 100);
 
 				addJSforCopyExample();
+				fixManualMathJax();
 			}
 
 			@Override
@@ -196,6 +197,21 @@ public class ManualActivity extends AppCompatActivity implements OnTouchListener
 				+ "var head=document.getElementsByTagName('head')[0];"
 				+ "if(head){head.appendChild(scm);}})();";
 		webview.evaluateJavascript(mcmd, null);
+	}
+
+	/*
+	 * Texinfo 7.1 marks <body> as tex2jax_ignore, which hides bare $$...$$ and
+	 * \(...\) formulas emitted by Maxima's doc macros without tex2jax_process.
+	 * Remove the class and queue a typeset pass; MathJax 2 still skips <pre>
+	 * and <code> by default, so code examples stay literal.
+	 */
+	private void fixManualMathJax() {
+		String js = "(function(){"
+				+ "if(!document.body||!document.body.classList.contains('tex2jax_ignore'))return;"
+				+ "document.body.classList.remove('tex2jax_ignore');"
+				+ "if(window.MathJax&&MathJax.Hub){MathJax.Hub.Queue(['Typeset',MathJax.Hub]);}"
+				+ "})();";
+		webview.evaluateJavascript(js, null);
 	}
 
 	@Override
