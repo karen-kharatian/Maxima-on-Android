@@ -101,7 +101,7 @@ Maintains and actively develops this fork, modernizing its architecture, user in
 
 ### 🔬 [Szabolcs Rozgonyi](https://github.com/rszabolcs/Maxima-on-Android-AS) — native build instructions &amp; toolchain updates
 
-Authored the comprehensive, reproducible native build instructions and Docker cross-compilation pipeline (`native/README.md` and `native/` scripts), documenting step by step how to compile all 64-bit native binaries (`arm64-v8a`, `x86_64`) with 16 KB page-size support from fixed, checksum-verified upstream releases, and updated the core components of Maxima on Android (including QEPCAD B 1.74 and Saclib 2.2.8).
+Authored the comprehensive, reproducible native build instructions and Docker cross-compilation pipeline, documenting step by step how to compile all 64-bit native binaries (`arm64-v8a`, `x86_64`) with 16 KB page-size support from fixed, checksum-verified upstream releases, and updated the core components of Maxima on Android (including QEPCAD B 1.74 and Saclib 2.2.8).
 
 | Component | Old version | New version |
 |-----------|:-----------:|:-----------:|
