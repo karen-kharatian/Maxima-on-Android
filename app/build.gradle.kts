@@ -22,7 +22,6 @@ import java.io.FileInputStream
 import java.net.URI
 import java.security.MessageDigest
 import java.util.HexFormat
-import java.util.Properties
 import java.util.zip.ZipInputStream
 
 plugins {
@@ -86,9 +85,9 @@ dependencies {
 
 // ---------------------------------------------------------------------------
 // Native binaries (maxima, gnuplot, qepcad) and their data files are built by
-// native/build.sh from pinned upstream sources and shipped as one archive,
-// moa-native.zip. Each variant gets them as generated jniLibs/assets.
-// See native/README.md.
+// https://github.com/karen-kharatian/Maxima-on-Android-native from pinned
+// upstream sources and shipped as one archive, moa-native.zip. Each variant
+// gets them as generated jniLibs/assets.
 // ---------------------------------------------------------------------------
 abstract class PrepareNativeBundle : DefaultTask() {
     /** A local moa-native.zip (from -Pmoa.nativeDir); otherwise the release is downloaded. */
@@ -123,8 +122,8 @@ abstract class PrepareNativeBundle : DefaultTask() {
         val expected = sha256.get().trim().lowercase()
         if (expected.isEmpty()) {
             throw GradleException(
-                "native/prebuilt.properties has no sha256 for ${url.get()}; " +
-                    "publish a native release or build with -Pmoa.nativeDir=native/out (see native/README.md)"
+                "nativeSha256 is empty for ${url.get()}; " +
+                    "set it from the Maxima-on-Android-native release or build with -Pmoa.nativeDir=<dir>"
             )
         }
         val cached = File(cacheDir.get().asFile, "$expected.zip")
@@ -181,9 +180,9 @@ abstract class PrepareNativeBundle : DefaultTask() {
     }
 }
 
-val prebuilt = Properties().apply {
-    rootProject.file("native/prebuilt.properties").inputStream().use { load(it) }
-}
+val nativeRepo = "karen-kharatian/Maxima-on-Android-native"
+val nativeTag = "r1"
+val nativeSha256 = "f8131c7d63efbd5a31e746389cd11b50815543859ee0a40855a20cd93cd90058"
 val nativeDir = providers.gradleProperty("moa.nativeDir")
 
 androidComponents {
@@ -199,10 +198,9 @@ androidComponents {
                 localBundle.set(rootProject.layout.projectDirectory.file("${nativeDir.get()}/moa-native.zip"))
             }
             url.set(
-                "https://github.com/${prebuilt.getProperty("repo")}/releases/download/" +
-                    "${prebuilt.getProperty("tag")}/moa-native.zip"
+                "https://github.com/$nativeRepo/releases/download/$nativeTag/moa-native.zip"
             )
-            sha256.set(prebuilt.getProperty("sha256", ""))
+            sha256.set(nativeSha256)
             cacheDir.set(File(gradle.gradleUserHomeDir, "caches/moa-native"))
         }
         variant.sources.jniLibs?.addGeneratedSourceDirectory(task, PrepareNativeBundle::jniLibsDir)
