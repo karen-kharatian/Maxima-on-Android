@@ -65,6 +65,19 @@ This fork is licensed under GPLv3 or later.
 
 ---
 
+## 🧩 Bundled components
+
+| Component | Original MoA |  This fork  |
+|-----------|:------------:|:-----------:|
+| Maxima    | 5.41.0       | **5.50.0**  |
+| ECL       | 16.1.3       | **26.5.5**  |
+| Gnuplot   | 5.2.4        | **6.0.5**   |
+| MathJax   | 2.7.5        | **2.7.9**   |
+| QEPCAD B  | 1.69         | **1.74**    |
+| Saclib    | 2.2.6        | **2.2.8**   |
+
+---
+
 ## 👥 Contributors
 
 ### 🛠️ [Karen Kharatian](https://github.com/karen-kharatian/Maxima-on-Android) — maintainer and developer of the fork
@@ -99,16 +112,9 @@ Maintains and actively develops this fork, modernizing its architecture, user in
 - **Release optimization:** Enabled code minification and resource shrinking for release builds with ProGuard rules.
 - **Cleanup:** Removed obsolete and unnecessary files.
 
-### 🔬 [Szabolcs Rozgonyi](https://github.com/rszabolcs/Maxima-on-Android-AS) — native build instructions &amp; toolchain updates
+### 🔬 [Szabolcs Rozgonyi](https://github.com/rszabolcs/Maxima-on-Android-AS) — native build instructions
 
-Authored the comprehensive, reproducible native build instructions and Docker cross-compilation pipeline, documenting step by step how to compile all 64-bit native binaries (`arm64-v8a`, `x86_64`) with 16 KB page-size support from fixed, checksum-verified upstream releases, and updated the core components of Maxima on Android (including QEPCAD B 1.74 and Saclib 2.2.8).
-
-| Component | Old version | New version |
-|-----------|:-----------:|:-----------:|
-| Maxima    | 5.41.0      | **5.50.0**  |
-| Lisp ECL  | 16.1.3      | **26.5.5**  |
-| Gnuplot   | 5.2.4       | **6.0.5**   |
-| MathJax   | 2.7.5       | **2.7.9**   |
+Authored the comprehensive, reproducible native build instructions and Docker cross-compilation pipeline, documenting step by step how to compile all 64-bit native binaries (`arm64-v8a`, `x86_64`) with 16 KB page-size support.
 
 ### 🏛️ [Yasuaki Honda](https://github.com/YasuakiHonda/Maxima-on-Android-AS) — original author
 
