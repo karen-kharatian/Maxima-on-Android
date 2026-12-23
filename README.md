@@ -30,7 +30,7 @@ This fork is licensed under GPLv3 or later.
 ![Maxima](https://img.shields.io/badge/Maxima-5.50.0-orange)
 ![ECL](https://img.shields.io/badge/ECL-26.5.5-lightgrey)
 ![Gnuplot](https://img.shields.io/badge/Gnuplot-6.0.6-red)
-![MathJax](https://img.shields.io/badge/MathJax-2.7.9-green)
+![MathJax](https://img.shields.io/badge/MathJax-4.1.3-green)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
 
 </div>
@@ -72,9 +72,9 @@ This fork is licensed under GPLv3 or later.
 | Maxima    | 5.41.0       | **5.50.0**  |
 | ECL       | 16.1.3       | **26.5.5**  |
 | Gnuplot   | 5.2.4        | **6.0.6**   |
-| MathJax   | 2.7.5        | **2.7.9**   |
+| MathJax   | 2.7.5        | **4.1.3**   |
 | QEPCAD B  | 1.69         | **1.74**    |
-| Saclib    | 2.2.6        | **2.2.8**   |
+| SACLIB    | 2.2.6        | **2.2.8**   |
 
 ---
 

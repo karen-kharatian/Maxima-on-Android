@@ -2,7 +2,7 @@
 <!--
   Formula preview page for FontSizePreference (loaded in the settings dialog).
   Location: app/src/main/assets/font_preview.html
-  MathJax is expected at app/src/main/assets/MathJax-2.7.9/ (same as the main page).
+  MathJax is expected at app/src/main/assets/MathJax-4.1.3/ (same as the main page).
 
   Query parameters:
     dark=1|0   dark or light theme colors
@@ -43,29 +43,60 @@
       if (el) { el.style.fontSize = px + 'px'; }
     };
 
+    function showPreview() {
+      var el = document.getElementById('previewFormula');
+      if (el) { el.style.visibility = 'visible'; }
+    }
+
+    window.MathJax = {
+      loader: {
+        paths: {
+          fonts: '[mathjax]/fonts'
+        }
+      },
+      options: {
+        enableMenu: false,
+        enableEnrichment: false,
+        enableSpeech: false,
+        enableBraille: false,
+        enableExplorer: false,
+        enableComplexity: false,
+        // ui/menu overrides the enable* flags above from menuOptions.settings,
+        // so disable them here too; otherwise the bundled speech worker hangs on file://.
+        menuOptions: {
+          settings: {
+            enrich: false,
+            speech: false,
+            braille: false,
+            collapsible: false,
+            assistiveMml: false
+          }
+        }
+      },
+      tex: {
+        displayMath: [['$$', '$$']]
+      },
+      output: {
+        font: 'mathjax-newcm',
+        displayOverflow: 'overflow'
+      },
+      svg: {
+        fontCache: 'local'
+      },
+      startup: {
+        pageReady: function () {
+          return MathJax.startup.defaultPageReady().then(showPreview, showPreview);
+        }
+      }
+    };
+
     window.addEventListener('DOMContentLoaded', function () {
       document.body.style.background = bg;
       window.setPreviewSize(size);
-      if (window.MathJax && MathJax.Hub) {
-        MathJax.Hub.Queue(function () {
-          var el = document.getElementById('previewFormula');
-          if (el) { el.style.visibility = 'visible'; }
-        });
-      }
     });
   })();
 </script>
-<script type="text/x-mathjax-config">
-  MathJax.Hub.Config({
-    showMathMenu: false,
-    messageStyle: 'none',
-    extensions: ['tex2jax.js'],
-    jax: ['input/TeX', 'output/SVG'],
-    tex2jax: { displayMath: [['$$', '$$']] },
-    SVG: { availableFonts: ['Neo-Euler'], linebreaks: { automatic: false } }
-  });
-</script>
-<script type="text/javascript" src="MathJax-2.7.9/MathJax.js?config=TeX-AMS-MML_SVG"></script>
+<script type="text/javascript" id="MathJax-script" src="MathJax-4.1.3/tex-mml-svg.js"></script>
 </head>
 <body>
   <div id="previewFormula">$$\int_0^\infty e^{-x}\sin(x)\,dx = \frac{1}{2}$$</div>

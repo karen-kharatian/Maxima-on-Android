@@ -24,25 +24,89 @@ under test directory. The name of the file is sample-dynamic-2.html -->
     color: #e6e6e6;
   }
 </style>
-<script type="text/x-mathjax-config">
-  MathJax.Hub.Config({
-    showMathMenu: false,
-    extensions: ["tex2jax.js"],
-    jax: ["input/TeX", "output/SVG"],
-    tex2jax: {
+<script>
+  window.MathJax = {
+    loader: {
+      paths: {
+        fonts: '[mathjax]/fonts'
+      }
+    },
+    options: {
+      enableMenu: false,
+      enableEnrichment: false,
+      enableSpeech: false,
+      enableBraille: false,
+      enableExplorer: false,
+      enableComplexity: false,
+      // ui/menu overrides the enable* flags above from menuOptions.settings,
+      // so disable them here too; otherwise the bundled speech worker hangs on file://.
+      menuOptions: {
+        settings: {
+          enrich: false,
+          speech: false,
+          braille: false,
+          collapsible: false,
+          assistiveMml: false
+        }
+      }
+    },
+    tex: {
       displayMath: [ ['$$$$$$','$$$$$$'], ["\\[","\\]"] ],
       processEscapes: true
     },
-    "SVG": { 
-      availableFonts: ["Neo-Euler"],
-      linebreaks: { automatic: true }
+    output: {
+      font: 'mathjax-newcm',
+      displayOverflow: 'linebreak',
+      linebreaks: {
+        inline: true,
+        width: '100%'
+      }
+    },
+    svg: {
+      fontCache: 'local'
     }
-
-  });
+  };
 </script>
-<script type="text/javascript" src="MathJax-2.7.9/MathJax.js?config=TeX-AMS-MML_SVG"></script>
+<script type="text/javascript" id="MathJax-script" src="MathJax-4.1.3/tex-mml-svg.js"></script>
 <script>
 	(function() {
+		/* Serialize DOM updates, typesetting, and scroll calls in strict order. */
+		var mjQueue = Promise.resolve();
+		function enqueue(task) {
+			mjQueue = mjQueue.then(function() {
+				return task();
+			}).catch(function(err) {
+				if (window.console && console.error) {
+					console.error(err);
+				}
+			});
+			return mjQueue;
+		}
+		function whenMathJaxReady() {
+			if (window.MathJax && MathJax.startup && MathJax.startup.promise) {
+				return MathJax.startup.promise;
+			}
+			return Promise.resolve();
+		}
+
+		/* Re-measure container widths and re-wrap rendered formulas after zoom changes. */
+		window.RerenderMath = function() {
+			enqueue(function() {
+				return whenMathJaxReady().then(function() {
+					var doc = MathJax.startup && MathJax.startup.document;
+					if (doc && doc.rerenderPromise) {
+						var metricsState = (MathJax._ && MathJax._.core && MathJax._.core.MathItem && MathJax._.core.MathItem.STATE)
+							? MathJax._.core.MathItem.STATE.METRICS
+							: 110;
+						return doc.rerenderPromise(metricsState);
+					}
+					if (window.MathJax && MathJax.typesetPromise) {
+						var mathlist = document.getElementById("MathList");
+						return MathJax.typesetPromise(mathlist ? [mathlist] : undefined);
+					}
+				});
+			});
+		};
 		/* Toggle dark styling for console text and MathJax SVG formulas (which inherit currentColor). */
 		window.SetDarkMode = function(isDark) {
 			if (document.body) {
@@ -85,14 +149,18 @@ under test directory. The name of the file is sample-dynamic-2.html -->
 					} else {
 						tnode = document.createTextNode(textArray[i]);
 					}
-					MathJax.Hub.queue.Push([ "appendNode", window, tnode ]);
+					(function(node) {
+						enqueue(function() { window.appendNode(node); });
+					})(tnode);
 				}
 				if (i < textArray.length - 1) {
 					tnode = document.createElement("br");
-					MathJax.Hub.queue.Push([ "appendNode", window, tnode ]);
+					(function(node) {
+						enqueue(function() { window.appendNode(node); });
+					})(tnode);
 				}
 			}
-			MathJax.Hub.queue.Push([ "scrollToEnd", window ]);
+			enqueue(function() { window.scrollToEnd(); });
 		}
 
 		window.appendNode = function(node) {
@@ -133,20 +201,26 @@ under test directory. The name of the file is sample-dynamic-2.html -->
 				if (res = textArray[i].match(re)) {
 					/* A string starting with input prompt. */
 					tnode = document.createTextNode(res[0]);
-					MathJax.Hub.queue.Push([ "appendNode", window, tnode ]);
+					(function(node) {
+						enqueue(function() { window.appendNode(node); });
+					})(tnode);
 					/* Input prompt was added as ordinary text. */
 					/* The rest is added as reusable maxima command */
 					window.UpdateInput(textArray[i].substring(res[0].length));
 				} else if (!(textArray[i] == "")) {
 					tnode = document.createTextNode(textArray[i]);
-					MathJax.Hub.queue.Push([ "appendNode", window, tnode ]);
+					(function(node) {
+						enqueue(function() { window.appendNode(node); });
+					})(tnode);
 				}
 				if (i < textArray.length - 1) {
 					tnode = document.createElement("br");
-					MathJax.Hub.queue.Push([ "appendNode", window, tnode ]);
+					(function(node) {
+						enqueue(function() { window.appendNode(node); });
+					})(tnode);
 				}
 			}
-			MathJax.Hub.queue.Push([ "scrollToEnd", window ]);
+			enqueue(function() { window.scrollToEnd(); });
 		}
 
 		/*
@@ -207,16 +281,19 @@ under test directory. The name of the file is sample-dynamic-2.html -->
 			} else {
 			  return;
 			}
-			var mathlist = document.getElementById("MathList");
 			var divElem=document.createElement("div");
 			divElem.id="moa1";
 			divElem.appendChild(document.createTextNode(text));
 			divElem.onclick=function() {
 			  window.MOA.reuseOutput(oNumStr);
 			}
-			MathJax.Hub.queue.Push([ "appendNodeWithSize", window, divElem ]);
-			MathJax.Hub.queue.Push([ "Typeset", MathJax.Hub, mathlist ]);
-			MathJax.Hub.queue.Push([ "scrollToEnd", window ]);
+			enqueue(function() {
+				window.appendNodeWithSize(divElem);
+				return whenMathJaxReady().then(function() {
+					return MathJax.typesetPromise([divElem]);
+				});
+			});
+			enqueue(function() { window.scrollToEnd(); });
 		}
 	})();
 </script>
@@ -236,7 +313,7 @@ under test directory. The name of the file is sample-dynamic-2.html -->
     Maxima on Android <span id="appVersion"></span><br>
     originally written by Yasuaki Honda, <br>
     forked and developed by Karen Kharatian,<br>
-    powered by MathJax 2.7.9 for math rendering <br>
+    powered by MathJax 4.1.3 for math rendering <br>
     powered by Gnuplot 6.0.6 for graph drawing <br>
     <br>
     Maxima 5.50.0 https://maxima.sourceforge.io <br>

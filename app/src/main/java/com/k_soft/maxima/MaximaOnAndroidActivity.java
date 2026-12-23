@@ -263,7 +263,7 @@ public class MaximaOnAndroidActivity extends AppCompatActivity implements
 
 		editText = (MultiAutoCompleteTextView) findViewById(R.id.editText1);
 		editText.setTextSize((float) FontSizeHelper.getInputSizeSp(settings.getString(FontSizeHelper.KEY_INPUT_FONT_SIZE, null)));
-		Boolean bflag=settings.getBoolean("auto_completion_check_box_pref", true);
+		Boolean bflag=settings.getBoolean("autocompletion_check_box_pref", true);
 		if (bflag) {
 			editText.setThreshold(2);
 		} else {
@@ -384,8 +384,8 @@ public class MaximaOnAndroidActivity extends AppCompatActivity implements
 	protected void onResume() {
 		super.onResume();
 		SharedPreferences sharedPrefs=PreferenceManager.getDefaultSharedPreferences(this);
-		if (changedSettings.contains("auto_completion_check_box_pref")) {
-			editText.setThreshold(sharedPrefs.getBoolean("auto_completion_check_box_pref", true) ? 2 : 100);
+		if (changedSettings.contains("autocompletion_check_box_pref")) {
+			editText.setThreshold(sharedPrefs.getBoolean("autocompletion_check_box_pref", true) ? 2 : 100);
 		}
 		if (changedSettings.contains("manURL")) {
 			manLangChanged=true;
@@ -720,7 +720,7 @@ public class MaximaOnAndroidActivity extends AppCompatActivity implements
 		}
 		appliedCssWidth = cssWidth;
 		String js = "(function(){if(document.body){document.body.style.width='" + cssWidth + "px';}"
-				+ (rerenderMath ? "if(window.MathJax&&MathJax.Hub){MathJax.Hub.Queue(['Rerender',MathJax.Hub]);}" : "")
+				+ (rerenderMath ? "if(window.RerenderMath){window.RerenderMath();}" : "")
 				+ "})();";
 		webview.evaluateJavascript(js, null);
 		if (rerenderMath) {

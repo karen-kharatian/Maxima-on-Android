@@ -36,8 +36,8 @@ android {
         applicationId = "com.k_soft.maxima"
         minSdk = 23
         targetSdk = 37
-        versionCode = 5
-        versionName = "5.50.0-7"
+        versionCode = 6
+        versionName = "5.50.0-8"
     }
 
     buildTypes {
@@ -181,8 +181,8 @@ abstract class PrepareNativeBundle : DefaultTask() {
 }
 
 val nativeRepo = "karen-kharatian/Maxima-on-Android-native"
-val nativeTag = "r3"
-val nativeSha256 = "e5bdf65666a2e8b84ddab83f8612ca348e2ad01fc35aeba60c80d60d69681f8a"
+val nativeTag = "r4"
+val nativeSha256 = "b62ff2f607043f219436a3eddc3e0c7540d379706189aacda8849aac1c5ff6e6"
 val nativeDir = providers.gradleProperty("moa.nativeDir")
 
 androidComponents {

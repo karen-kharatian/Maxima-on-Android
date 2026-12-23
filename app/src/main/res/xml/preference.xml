@@ -4,9 +4,9 @@
 
     <CheckBoxPreference
         android:defaultValue="true"
-        android:key="auto_completion_check_box_pref"
-        android:summary="@string/pref_auto_completion_summary"
-        android:title="@string/pref_auto_completion_title"
+        android:key="autocompletion_check_box_pref"
+        android:summary="@string/pref_autocompletion_summary"
+        android:title="@string/pref_autocompletion_title"
         android:visibility="visible" />
     <ListPreference
         android:defaultValue="file:///android_asset/maxima-doc/en/index.html"

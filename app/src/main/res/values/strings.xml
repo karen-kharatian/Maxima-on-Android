@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string-array name="manualLanguages">
-        <item>Brasilian Portuguese</item>
+        <item>Brazilian Portuguese</item>
         <item>English</item>
         <item>German</item>
         <item>Japanese</item>
@@ -30,12 +30,12 @@
     </string-array>
 
     <string name="app_name">Maxima on Android</string>
-    <string name="storage_insufficient_for_maxima_data">Maxima on Android requires additional 85MB of free storage for Maxima data installation. Unfortunately there seems no enough space found on the internal and external storage. Please press Cancel button for now and make sure you have at least 85MB of free space. Then try to run Maxima on Android again!!</string>
+    <string name="storage_insufficient_for_maxima_data">Maxima on Android requires an additional 85 MB of free storage to install Maxima data. There does not appear to be enough space available. Press Cancel and free up at least 85 MB, then launch Maxima on Android again.</string>
     <string name="deletion_of_existing_files__failed">Deletion of existing files failed.</string>
-    <string name="install_failure">The installation NOT completed. Please uninstall this apk and try to re-install again.</string>
+    <string name="install_failure">Installation did not complete. Please uninstall the app and try installing it again.</string>
     <string name="OK">OK</string>
-    <string name="installer_title">MaximaOnAndroid Installer</string>
-    <string name="install_instructions">Maxima on Android installs additional 85MB of data. Checking available storage space. With sufficient storage available, additional install starts automatically.</string>
+    <string name="installer_title">Maxima on Android Installer</string>
+    <string name="install_instructions">Maxima on Android will install an additional 85 MB of data. Checking available storage space… Installation will start automatically if there is enough space.</string>
     <string name="install_additions">Installing additions</string>
     <string name="install_maxima_data">Installing Maxima data</string>
     <string name="quit_hint">Use Quit in the menu.</string>
@@ -49,16 +49,16 @@
     <string name="menu_session_restore">Restore</string>
     <string name="menu_session_playback">Playback</string>
     <string name="menu_preference">Preferences</string>
-    <string name="menu_next_sample">Next Example</string>
+    <string name="menu_next_sample">Next example</string>
     <string name="toast_no_graph">No graph to show.</string>
     <string name="enter">Enter</string>
-    <string name="error_loading_script_file">Could not load script file!</string>
-    <string name="script_file_too_large">File too large! Size must not exceed 10MB.</string>
+    <string name="error_loading_script_file">Could not load script file.</string>
+    <string name="script_file_too_large">File is too large. Size must not exceed 10 MB.</string>
 
     <string name="cancel">Cancel</string>
-    <string name="pref_auto_completion_title">Use auto completion</string>
-    <string name="pref_auto_completion_summary">Yes</string>
-    <string name="pref_manual_language_title">Language for Maxima Manual</string>
+    <string name="pref_autocompletion_title">Use autocompletion</string>
+    <string name="pref_autocompletion_summary">Suggest Maxima commands while typing</string>
+    <string name="pref_manual_language_title">Manual language</string>
     <string name="pref_theme_title">Theme</string>
     <string name="pref_input_font_size_title">Command input text size</string>
     <string name="pref_output_font_size_title">Result formula font size</string>
