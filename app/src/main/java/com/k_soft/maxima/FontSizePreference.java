@@ -38,8 +38,7 @@ import android.widget.TextView;
 
 /**
  * Slider-based preference for command input and formula output font sizes,
- * displaying human-readable labels (Small/Medium/Large/Extra large), explicit
- * units (sp/px), and a live preview inside the dialog.
+ * displaying explicit units (sp/px) and a live preview inside the dialog.
  *
  * <p>The range and default value come from {@link FontSizeHelper}
  * (input or output constants, depending on app:previewMode). The slider
@@ -264,26 +263,7 @@ public final class FontSizePreference extends DialogPreference {
     }
 
     private String formatSizeLabel(int size) {
-        Context context = getContext();
-        int tier = FontSizeHelper.sizeTier(size, minSize, maxSize);
-        int tierResId;
-        switch (tier) {
-            case FontSizeHelper.TIER_SMALL:
-                tierResId = R.string.pref_font_size_small;
-                break;
-            case FontSizeHelper.TIER_LARGE:
-                tierResId = R.string.pref_font_size_large;
-                break;
-            case FontSizeHelper.TIER_EXTRA_LARGE:
-                tierResId = R.string.pref_font_size_extra_large;
-                break;
-            case FontSizeHelper.TIER_MEDIUM:
-            default:
-                tierResId = R.string.pref_font_size_medium;
-                break;
-        }
-        return context.getString(R.string.pref_font_size_summary_format,
-                context.getString(tierResId), size, sizeUnit);
+        return getContext().getString(R.string.pref_font_size_bound_format, size, sizeUnit);
     }
 
     @Override

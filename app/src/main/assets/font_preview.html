@@ -20,11 +20,17 @@
   body {
     display: flex;
     align-items: center;
-    justify-content: center;
     overflow-x: auto;
     overflow-y: hidden;
   }
-  #previewFormula { visibility: hidden; padding: 4px 8px; }
+  /* Use auto horizontal margins instead of justify-content: center so wide
+     formulas align to the left edge and remain fully scrollable on both sides. */
+  #previewFormula {
+    visibility: hidden;
+    flex: 0 0 auto;
+    margin: 0 auto;
+    padding: 4px 8px;
+  }
 </style>
 <script>
   (function () {

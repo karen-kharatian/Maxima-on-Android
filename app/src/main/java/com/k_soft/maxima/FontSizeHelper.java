@@ -20,8 +20,7 @@
 package com.k_soft.maxima;
 
 /**
- * Pure-Java sizing, clamping, and tier-mapping helpers for input and formula
- * font preferences so all conversions are covered by JVM unit tests.
+ * Pure-Java sizing and clamping helpers for input and formula font preferences.
  *
  * <p>The default/min/max constants below are used by both the settings
  * dialog (FontSizePreference) and the code that reads the stored preferences.
@@ -42,15 +41,6 @@ final class FontSizeHelper {
     static final int DEFAULT_OUTPUT_SIZE = 30;
     static final int MIN_OUTPUT_SIZE = 16;
     static final int MAX_OUTPUT_SIZE = 48;
-
-    static final int TIER_SMALL = 0;
-    static final int TIER_MEDIUM = 1;
-    static final int TIER_LARGE = 2;
-    static final int TIER_EXTRA_LARGE = 3;
-
-    static final double TIER_SMALL_UPPER_RATIO = 0.25;
-    static final double TIER_MEDIUM_UPPER_RATIO = 0.5;
-    static final double TIER_LARGE_UPPER_RATIO = 0.75;
 
     private FontSizeHelper() {
     }
@@ -93,23 +83,5 @@ final class FontSizeHelper {
     static int progressToSize(int progress, int min, int max) {
         int clampedProgress = Math.max(0, Math.min(maxProgress(min, max), progress));
         return clamp(min + clampedProgress, min, max);
-    }
-
-    static int sizeTier(int size, int min, int max) {
-        if (max <= min) {
-            return TIER_MEDIUM;
-        }
-        int clamped = clamp(size, min, max);
-        double ratio = (double) (clamped - min) / (double) (max - min);
-        if (ratio < TIER_SMALL_UPPER_RATIO) {
-            return TIER_SMALL;
-        }
-        if (ratio < TIER_MEDIUM_UPPER_RATIO) {
-            return TIER_MEDIUM;
-        }
-        if (ratio < TIER_LARGE_UPPER_RATIO) {
-            return TIER_LARGE;
-        }
-        return TIER_EXTRA_LARGE;
     }
 }
