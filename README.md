@@ -86,14 +86,15 @@ Maintains and actively develops this fork, modernizing its architecture, user in
 
 **Responsive calculations**
 - **Non-blocking UI:** Maxima and QEPCAD B computations now run on a dedicated background worker (`ExecutorService`), keeping the UI responsive even during long-running operations. Users can continue scrolling and zooming, as well as navigate to `Manual`, `Graph`, `Preferences`, and `About` screens without interrupting ongoing computations or causing UI freezes and ANR dialogs.
+- **Fast formula output:** The app now uses **MathJax 4** with modern Promise-based rendering. Formulas are typeset and displayed remarkably fast, auto-scrolling is much quicker, and the next input prompt appears immediately.
 - **Background computation:** Calculations continue running even when the app is minimized, allowing you to switch to other apps and return to the finished result.
 - **Progress & input state:** Added an indeterminate horizontal progress bar above the input field during active computations. While computing, the `Send` button, keyboard `Enter`/`Send` actions, output formula reuse (`%oN`), and Maxima-dependent `Session` menu items (`Save`, `Restore`, `Playback`) are disabled, while the input field remains editable so you can prepare the next command or insert manual examples in advance.
 - **Full Application Quit:** The `Quit` button is now accessible even during ongoing computations and fully terminates the application, including active Maxima and QEPCAD B child processes. Process termination is handled off the UI thread, allowing the app to close cleanly at any time. Unlike the original version, which only sends the app to the background, the new implementation actually exits the application.
 
 **Interface & theming**
-- **Dark Mode:** 🌙🌃 Added full Dark Mode support  — follow the system preference or manually choose a Light or Dark theme.
+- **Dark Mode:** Added full Dark Mode support  — follow the system preference or manually choose a Light or Dark theme.
 - **Modernized interface:** Applied numerous UI improvements across the app, added missing menu bars, and removed unnecessary buttons.
-- **Pinch-to-zoom (two-finger zoom):** 🔍 Fixed two issues from the original app where zooming in prevented zooming back out and changing zoom required restarting the app for text wrapping to adjust. Zoom can now be freely increased and decreased, with the page layout reflowing immediately without a restart.
+- **Pinch-to-zoom (two-finger zoom):** Fixed two issues from the original app where zooming in prevented zooming back out and changing zoom required restarting the app for text wrapping to adjust. Zoom can now be freely increased and decreased, with the page layout reflowing immediately without a restart.
 - **Circular send button:** Replaced the text `Enter` button with a circular messenger-style send icon button featuring theme-aware enabled and disabled states.
 - **Font size controls:** Improved font size settings in `Preferences` with intuitive sliders, dedicated units (`sp` for input, `px` for MathJax output), and a live text preview.
 - **Rewritten About page:** Completely rewrote the `About` page and removed the outdated `jQuery Mobile` framework, which had previously been used solely for styling it.
@@ -108,7 +109,7 @@ Maintains and actively develops this fork, modernizing its architecture, user in
 **Build system & codebase**
 - **Codebase improvements:** Added, updated, and fixed numerous `Java`, `HTML`, and `XML` files, as well as supporting resources.
 - **Kotlin DSL migration:** Migrated Gradle build scripts from `Groovy DSL` to `Kotlin DSL` and authored the updated build configuration, making further development more efficient.
-- **SDK & dependency updates:** Updated project dependencies and moved to `target SDK 37`.
+- **Up-to-date SDK & dependencies:** The app is continuously maintained to target a current Android SDK, and project dependencies are regularly updated.
 - **Release optimization:** Enabled code minification and resource shrinking for release builds with ProGuard rules.
 - **Cleanup:** Removed obsolete and unnecessary files.
 
