@@ -44,6 +44,10 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
+            // Omit Git/VCS metadata (META-INF/version-control-info.textproto) from release builds.
+            vcsInfo {
+                include = false
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.txt",
@@ -52,6 +56,17 @@ android {
     }
 
     packaging {
+        resources {
+            excludes += setOf(
+                // Coroutine debugger metadata pulled in transitively by AndroidX; unused at runtime.
+                "DebugProbesKt.bin",
+                // Only needed by kotlin-reflect; the app is pure Java (remove this line if Kotlin reflection is added).
+                "kotlin/**",
+                // Build-time version markers for AndroidX and kotlinx.coroutines; unused at runtime.
+                "META-INF/*.version",
+            )
+            // Note: META-INF/**/LICENSE.txt files are intentionally kept to comply with Apache 2.0.
+        }
         jniLibs {
             // The lib*.so files are executables (maxima, gnuplot, qepcad) that are run
             // from nativeLibraryDir, so they must be extracted at install time and left as-is.
