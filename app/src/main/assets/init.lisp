@@ -2,21 +2,25 @@
 (if (not (probe-file *maxima-dir*)) (quit))
 #|
 /*
-    Copyright 2012, 2013 Yasuaki Honda (yasuaki.honda@gmail.com)
-    This file is part of MaximaOnAndroid.
+    Copyright (C) 2012-2019 Yasuaki Honda (yasuaki.honda@gmail.com)
+    Copyright (C) 2026 Karen Kharatian (https://github.com/karen-kharatian)
 
-    MaximaOnAndroid is free software: you can redistribute it and/or modify
+    This file is part of MaximaOnAndroid.
+    Originally developed by Yasuaki Honda.
+    This fork is maintained and further developed by Karen Kharatian.
+
+    This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
-    the Free Software Foundation, either version 2 of the License, or
+    the Free Software Foundation, either version 3 of the License, or
     (at your option) any later version.
 
-    MaximaOnAndroid is distributed in the hope that it will be useful,
+    This program is distributed in the hope that it will be useful,
     but WITHOUT ANY WARRANTY; without even the implied warranty of
-    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
     GNU General Public License for more details.
 
     You should have received a copy of the GNU General Public License
-    along with MaximaOnAndroid.  If not, see <http://www.gnu.org/licenses/>.
+    along with this program. If not, see https://www.gnu.org/licenses/.
 */
 |#
 
