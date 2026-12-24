@@ -1,7 +1,10 @@
 /*
     Copyright (C) 2012-2019 Yasuaki Honda (yasuaki.honda@gmail.com)
+    Copyright (C) 2026 Karen Kharatian (https://github.com/karen-kharatian)
 
     This file is part of MaximaOnAndroid.
+    Originally developed by Yasuaki Honda.
+	This fork is maintained and further developed by Karen Kharatian.
 
     This program is free software: you can redistribute it and/or modify
 	it under the terms of the GNU General Public License as published by
@@ -26,14 +29,13 @@ import android.widget.MultiAutoCompleteTextView;
  */
 
 public class MaximaTokenizer implements MultiAutoCompleteTextView.Tokenizer {
-    String delimiter = "()[],.;:+*/-=<>`!#$%&'^";
+    // Include space as a delimiter so autocompletion triggers on keywords after spaces
+    // (e.g. "thru" and "do" in "for i:1 thru 10 do ...").
+    String delimiter = "()[],.;:+*/-=<>`!#$%&'^ ";
     public int findTokenStart(CharSequence text, int cursor) {
         int i = cursor;
         while (i > 0 && delimiter.indexOf(text.charAt(i - 1))== -1) {
             i--;
-        }
-        while (i < cursor && text.charAt(i) == ' ') {
-            i++;
         }
         return i;
     }

@@ -37,6 +37,18 @@ public class MaximaTokenizerTest {
     }
 
     @Test
+    public void tokenStartsAfterSpace() {
+        String text = "for i:1 th";
+        assertEquals("for i:1 ".length(), tokenizer.findTokenStart(text, text.length()));
+    }
+
+    @Test
+    public void tokenEndsAtSpace() {
+        String text = "for i:1 thru 10 do";
+        assertEquals("for i:1 thru".length(), tokenizer.findTokenEnd(text, "for i:1 ".length()));
+    }
+
+    @Test
     public void terminateTokenAddsNothing() {
         assertEquals("expand", tokenizer.terminateToken("expand").toString());
     }
