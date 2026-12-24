@@ -360,10 +360,13 @@
 	   (format t "$$$$$$ RO2 ~A $$$$$$" (maxima::$tex1 form)))
       (funcall old-displa form))))
 
-;;; draw_graph passes file_name="graph" and draw_graph_list keeps it in the
-;;; scene list; redirect it to maxout for canvas output so the Graph view opens.
+;;; Patch draw after loading:
+;;; 1. draw_graph passes file_name="graph" and draw_graph_list keeps it in the
+;;;    scene list; redirect it to maxout for canvas output so Graph view opens.
+;;; 2. Preserve MoA's canvas/maxout defaults when users call set_draw_defaults().
 (defvar *moa-get-option-wrapper* nil)
-(defun moa-patch-draw-get-option ()
+(defvar *moa-set-draw-defaults-wrapper* nil)
+(defun moa-patch-draw ()
   (when (and (fboundp 'get-option)
              (not (eq (symbol-function 'get-option) *moa-get-option-wrapper*)))
     (let ((old-get-option (symbol-function 'get-option)))
@@ -376,7 +379,19 @@
                         (moa-file "maxout")
                         val))
                   (funcall old-get-option opt))))
-      (setf (symbol-function 'get-option) *moa-get-option-wrapper*))))
+      (setf (symbol-function 'get-option) *moa-get-option-wrapper*)))
+  (when (and (fboundp '$set_draw_defaults)
+             (not (eq (symbol-function '$set_draw_defaults)
+                      *moa-set-draw-defaults-wrapper*)))
+    (let ((old-set-draw-defaults (symbol-function '$set_draw_defaults))
+          (base (list '((mequal simp) $terminal $canvas)
+                      `((mequal simp) $file_name ,(moa-file "maxout")))))
+      (setf *moa-set-draw-defaults-wrapper*
+            (lambda (&rest opts)
+              (apply old-set-draw-defaults (append base opts))
+              (cons '(mlist) opts)))
+      (setf (symbol-function '$set_draw_defaults)
+            *moa-set-draw-defaults-wrapper*))))
 
 ;;; lisp-utils/defsystem.lisp must be loaded.
 ;;; Share packages such as draw, graphs and linearalgebra build themselves with
@@ -392,7 +407,7 @@
              ;; Re-apply if draw is reloaded explicitly later in the session.
              (when (and (or (stringp name) (symbolp name))
                         (string-equal (string name) "draw"))
-               (moa-patch-draw-get-option)))))
+               (moa-patch-draw)))))
     (setf (symbol-function 'mk::operate-on-system) #'moa-oos
           (symbol-function 'mk::oos) #'moa-oos)))
 
@@ -401,9 +416,7 @@
 ;;; sets draw_loaded).
 (setq $draw_loaded t)
 
-($set_draw_defaults                                                            
-   '((mequal simp) $terminal $canvas)                                           
-   `((mequal simp) $file_name ,(moa-file "maxout")))             
+($set_draw_defaults)               
 
 ;;; /data/local/tmp/maxima-init.mac
 (setq $file_search_maxima                                                  
