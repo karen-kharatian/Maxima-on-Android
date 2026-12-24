@@ -22,6 +22,7 @@
 
 package com.k_soft.maxima;
 
+import java.io.File;
 import java.io.InputStream;
 import java.util.Collections;
 import java.util.List;
@@ -39,12 +40,20 @@ public class CommandExec {
 
 	public void execCommand(List<String> commandList) throws IOException,
 			Exception {
-		execCommand(commandList, Collections.<String, String>emptyMap());
+		execCommand(commandList, Collections.<String, String>emptyMap(), null);
 	}
 
 	public void execCommand(List<String> commandList, Map<String, String> env)
 			throws IOException, Exception {
+		execCommand(commandList, env, null);
+	}
+
+	public void execCommand(List<String> commandList, Map<String, String> env,
+			File directory) throws IOException, Exception {
 		builder = new ProcessBuilder(commandList);
+		if (directory != null) {
+			builder.directory(directory);
+		}
 		builder.environment().putAll(env);
 		// Maxima reports e.g. syntax errors on stderr; show them like other output.
 		builder.redirectErrorStream(true);

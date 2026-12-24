@@ -579,7 +579,7 @@ public class MaximaOnAndroidActivity extends AppCompatActivity implements
 			env.put("GNUPLOT_JS_DIR", internalDir + "/additions/gnuplot/js");
 			maximaProccess = new CommandExec();
 			try {
-				maximaProccess.execCommand(list, env);
+				maximaProccess.execCommand(list, env, internalDir);
 			} catch (Exception e) {
 				if (!isExiting) {
 					runOnUiThread(new Runnable() {

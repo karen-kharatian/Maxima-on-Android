@@ -360,6 +360,24 @@
 	   (format t "$$$$$$ RO2 ~A $$$$$$" (maxima::$tex1 form)))
       (funcall old-displa form))))
 
+;;; draw_graph passes file_name="graph" and draw_graph_list keeps it in the
+;;; scene list; redirect it to maxout for canvas output so the Graph view opens.
+(defvar *moa-get-option-wrapper* nil)
+(defun moa-patch-draw-get-option ()
+  (when (and (fboundp 'get-option)
+             (not (eq (symbol-function 'get-option) *moa-get-option-wrapper*)))
+    (let ((old-get-option (symbol-function 'get-option)))
+      (setf *moa-get-option-wrapper*
+            (lambda (opt)
+              (if (eq opt '$file_name)
+                  (let ((val (funcall old-get-option opt)))
+                    (if (and (equal val "graph")
+                             (eq (funcall old-get-option '$terminal) '$canvas))
+                        (moa-file "maxout")
+                        val))
+                  (funcall old-get-option opt))))
+      (setf (symbol-function 'get-option) *moa-get-option-wrapper*))))
+
 ;;; lisp-utils/defsystem.lisp must be loaded.
 ;;; Share packages such as draw, graphs and linearalgebra build themselves with
 ;;; (mk:oos ... :compile), which needs a C compiler for ECL. There is none on
@@ -368,12 +386,20 @@
 ($load "lisp-utils/defsystem")
 (let ((oos (symbol-function 'mk::operate-on-system)))
   (flet ((moa-oos (name operation &rest args)
-           (apply oos name (if (eq operation :compile) :load operation)
-                  :load-source-instead-of-binary t args)))
+           (prog1
+             (apply oos name (if (eq operation :compile) :load operation)
+                    :load-source-instead-of-binary t args)
+             ;; Re-apply if draw is reloaded explicitly later in the session.
+             (when (and (or (stringp name) (symbolp name))
+                        (string-equal (string name) "draw"))
+               (moa-patch-draw-get-option)))))
     (setf (symbol-function 'mk::operate-on-system) #'moa-oos
           (symbol-function 'mk::oos) #'moa-oos)))
 
 ($load '$draw)
+;;; Prevent draw_graph.mac from redundantly reloading draw (draw itself never
+;;; sets draw_loaded).
+(setq $draw_loaded t)
 
 ($set_draw_defaults                                                            
    '((mequal simp) $terminal $canvas)                                           
