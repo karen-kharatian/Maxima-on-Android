@@ -43,11 +43,6 @@ public class CommandExec {
 		execCommand(commandList, Collections.<String, String>emptyMap(), null);
 	}
 
-	public void execCommand(List<String> commandList, Map<String, String> env)
-			throws IOException, Exception {
-		execCommand(commandList, env, null);
-	}
-
 	public void execCommand(List<String> commandList, Map<String, String> env,
 			File directory) throws IOException, Exception {
 		builder = new ProcessBuilder(commandList);
@@ -114,13 +109,6 @@ public class CommandExec {
 
 	public void clearStringBuilder() {
 		this.sb.delete(0, this.sb.length());
-	}
-
-	/** Stops the process (if it was started). */
-	public void destroy() {
-		if (process != null) {
-			process.destroy();
-		}
 	}
 
 	/** Forcefully terminates the process so any blocking I/O unblocks immediately. */

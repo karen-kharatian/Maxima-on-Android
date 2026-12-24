@@ -34,7 +34,7 @@ android {
 
     defaultConfig {
         applicationId = "com.k_soft.maxima"
-        minSdk = 23
+        minSdk = 24
         targetSdk = 37
         versionCode = 7
         versionName = "5.50.0-9"

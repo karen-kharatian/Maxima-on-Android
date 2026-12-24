@@ -23,7 +23,6 @@
 package com.k_soft.maxima;
 
 import android.annotation.SuppressLint;
-import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ClipData;
 import android.content.ClipboardManager;
@@ -95,7 +94,6 @@ public class MaximaOnAndroidActivity extends AppCompatActivity implements
 	boolean inited=false; /* expSize initialize is done or not */
 	String[] mcmdArray = null; /* manual example input will be stored. */
 	int mcmdArrayIndex = 0;
-	Activity thisActivity = this;
 	String maximaURL = null;
 	String manjp = "file:///android_asset/maxima-doc/ja/index.html";
 	String manen = "file:///android_asset/maxima-doc/en/index.html";
@@ -188,7 +186,7 @@ public class MaximaOnAndroidActivity extends AppCompatActivity implements
 
 			public void onPageFinished(WebView view, String url) {
 				SharedPreferences settings = PreferenceManager
-						.getDefaultSharedPreferences(thisActivity);
+						.getDefaultSharedPreferences(MaximaOnAndroidActivity.this);
 				float sc = settings.getFloat("maxima main scale", 1.75f);
 				view.setInitialScale((int) (100 * sc));
 				// With wide viewport enabled (see onCreate) the layout width no longer follows the
@@ -633,7 +631,7 @@ public class MaximaOnAndroidActivity extends AppCompatActivity implements
 			}
 		}
 		rbttask viewtask = new rbttask();
-		viewtask.settext(substitute(maximacmd, "<br>", ""));
+		viewtask.settext(MaximaText.substitute(maximacmd, "<br>", ""));
 		editText.post(viewtask);
 	}
 
@@ -865,7 +863,7 @@ public class MaximaOnAndroidActivity extends AppCompatActivity implements
 
 		if (!inited) {
 			SharedPreferences settings = PreferenceManager
-					.getDefaultSharedPreferences(thisActivity);
+					.getDefaultSharedPreferences(MaximaOnAndroidActivity.this);
 			int newsize = FontSizePreference.getOutputSizePx(
 					settings.getString(FontSizePreference.KEY_OUTPUT_FONT_SIZE, null));
 			webview.evaluateJavascript(
@@ -874,10 +872,10 @@ public class MaximaOnAndroidActivity extends AppCompatActivity implements
 			inited = true;
 		}
 
-		final String cmdstr = maxima_syntax_check(rawInput);
+		final String cmdstr = MaximaText.terminateCommand(rawInput);
 		setComputing(true);
 		webview.loadUrl("javascript:window.UpdateInput('"
-				+ escapeChars(cmdstr) + "<br>" + "')");
+				+ MaximaText.escapeQuotes(cmdstr) + "<br>" + "')");
 
 		maximaExecutor.execute(new Runnable() {
 			@Override
@@ -1003,14 +1001,6 @@ public class MaximaOnAndroidActivity extends AppCompatActivity implements
 		}
 	}
 
-	private String maxima_syntax_check(String cmd) {
-		return MaximaText.terminateCommand(cmd);
-	}
-
-	private String escapeChars(String cmd) {
-		return MaximaText.escapeQuotes(cmd);
-	}
-
 	private void displayMaximaCmdResults(String resString) {
 		String[] resArray = resString.split("\\$\\$\\$\\$\\$\\$");
 		for (int i = 0; i < resArray.length; i++) {
@@ -1018,13 +1008,13 @@ public class MaximaOnAndroidActivity extends AppCompatActivity implements
 				/* normal text, as we are outside of $$$$$$...$$$$$$ */
 				if (resArray[i].equals(""))
 					continue;
-				final String htmlStr = substitute(resArray[i], "\n", "<br>");
+				final String htmlStr = MaximaText.substitute(resArray[i], "\n", "<br>");
 				runOnUiThread(new Runnable() {@Override public void run() {webview.loadUrl("javascript:window.UpdateText('" + htmlStr + "')");}});
 			} else {
 				/* tex commands, as we are inside of $$$$$$...$$$$$$ */
-				String texStr = substCRinMBOX(resArray[i]);
-				texStr = substitute(texStr, "\n", " \\\\\\\\ ");
-				texStr = substituteMBOXVERB(texStr);
+				String texStr = MaximaText.splitMboxLines(resArray[i]);
+				texStr = MaximaText.substitute(texStr, "\n", " \\\\\\\\ ");
+				texStr = MaximaText.mergeVerbChars(texStr);
 				final String urlstr = "javascript:window.UpdateMath('" + texStr + "')";
 				runOnUiThread(new Runnable() {@Override public void run() {webview.loadUrl(urlstr);}});
 			}
@@ -1039,19 +1029,6 @@ public class MaximaOnAndroidActivity extends AppCompatActivity implements
 				}
 			});
 		}
-	}
-
-	private String substCRinMBOX(String str) {
-		return MaximaText.splitMboxLines(str);
-	}
-
-	static private String substituteMBOXVERB(String texStr) {
-		return MaximaText.mergeVerbChars(texStr);
-	}
-
-	static private String substitute(String input, String pattern,
-									 String replacement) {
-		return MaximaText.substitute(input, pattern, replacement);
 	}
 
 	private void showHTML(String url, int titleResId) {

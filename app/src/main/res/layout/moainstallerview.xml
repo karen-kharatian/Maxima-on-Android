@@ -15,7 +15,6 @@
         android:text="@string/install_instructions" />
 
     <ProgressBar
-        android:id="@+id/installProgress"
         style="?android:attr/progressBarStyleHorizontal"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"

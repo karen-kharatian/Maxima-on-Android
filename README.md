@@ -46,7 +46,7 @@ This fork is licensed under GPLv3 or later.
 ## 📋 System Requirements
 
 ### Android Device (Runtime)
-* **Operating System:** Android 6.0 (API level 23) or higher *(targets API level 37)*
+* **Operating System:** Android 7.0 (API level 24) or higher *(targets API level 37)*
 * **CPU Architecture (ABI):** 64-bit devices only — `arm64-v8a` or `x86_64` *(32-bit `armeabi-v7a` and `x86` architectures are not supported)*
 * **Memory Page Size:** Compatible with both **4 KB** and **16 KB** memory page sizes
 

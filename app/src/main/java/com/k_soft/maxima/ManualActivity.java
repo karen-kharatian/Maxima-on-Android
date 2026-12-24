@@ -25,7 +25,6 @@ package com.k_soft.maxima;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 
-import android.app.Activity;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.SharedPreferences.Editor;
@@ -50,8 +49,6 @@ import android.widget.Toast;
 
 public class ManualActivity extends AppCompatActivity implements OnTouchListener {
 	WebView webview = null;
-	String curURL = "";
-	Activity thisActivity;
 
 	protected void onCreate(Bundle savedInstanceState) {
 		super.onCreate(savedInstanceState);
@@ -61,7 +58,6 @@ public class ManualActivity extends AppCompatActivity implements OnTouchListener
 		Intent backToMaxima = new Intent(this, MaximaOnAndroidActivity.class);
 		backToMaxima.putExtra("sender", "manualActivity");
 		setResult(RESULT_OK, backToMaxima);
-		thisActivity = this;
 		setContentView(R.layout.htmlactivity);
 		webview = (WebView) findViewById(R.id.webViewInHTMLActivity);
 		webview.getSettings().setJavaScriptEnabled(true);
@@ -91,7 +87,7 @@ public class ManualActivity extends AppCompatActivity implements OnTouchListener
 
 			public void onPageFinished(WebView view, String url) {
 				SharedPreferences settings = PreferenceManager
-						.getDefaultSharedPreferences(thisActivity);
+						.getDefaultSharedPreferences(ManualActivity.this);
 				float sc = settings.getFloat("man scale", 1.0f);
 				view.setInitialScale((int) (100 * sc));
 				webview.postDelayed(new Runnable() {
@@ -244,7 +240,7 @@ public class ManualActivity extends AppCompatActivity implements OnTouchListener
 		class ActivityFinisher implements Runnable {
 			@Override
 			public void run() {
-				thisActivity.finish();
+				ManualActivity.this.finish();
 			}
 		}
 		Handler handle = new Handler();

@@ -6,8 +6,7 @@
         android:defaultValue="true"
         android:key="autocompletion_check_box_pref"
         android:summary="@string/pref_autocompletion_summary"
-        android:title="@string/pref_autocompletion_title"
-        android:visibility="visible" />
+        android:title="@string/pref_autocompletion_title" />
     <ListPreference
         android:defaultValue="file:///android_asset/maxima-doc/en/index.html"
         android:entries="@array/manualLanguages"
