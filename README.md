@@ -51,7 +51,7 @@ This fork is licensed under GPLv3 or later.
 * **Memory Page Size:** Compatible with both **4 KB** and **16 KB** memory page sizes
 
 ### Development Environment (Build & Testing)
-* **Build System:** Android Studio / Gradle **9.9.3** *(wrapper included)*, Android Gradle Plugin **9.5.3**
+* **Build System:** Android Studio / Gradle **9.9.4** *(wrapper included)*, Android Gradle Plugin **9.5.3**
 * **Android SDK:** Compile & Target SDK **37** *(Min SDK **23**)*
 * **JDK:** Java **25** for the Gradle daemon *(configured in `gradle/gradle-daemon-jvm.properties`)*; Java **17** source/target compatibility
 * **Native Binaries:** Prebuilt native bundle (`moa-native.zip`) is downloaded automatically on first build from the [Maxima-on-Android-native](https://github.com/karen-kharatian/Maxima-on-Android-native) GitHub Release (configured in `app/build.gradle.kts`); **Docker** is only required if building native components locally in that repository
