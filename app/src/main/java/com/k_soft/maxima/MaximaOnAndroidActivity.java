@@ -801,26 +801,29 @@ public class MaximaOnAndroidActivity extends AppCompatActivity implements
 		}
 	}
 
+	private final Runnable scrollToEndRunnable = new Runnable() {
+		@Override
+		public void run() {
+			// Scroll to the bottom of the rendered content (not of the larger empty layout viewport).
+			refreshContentSize(new Runnable() {
+				@Override
+				public void run() {
+					int maxY = maxWebViewScrollY();
+					if (maxY == Integer.MAX_VALUE) {
+						webview.pageDown(true);
+					} else {
+						webview.scrollTo(Math.min(webview.getScrollX(), maxWebViewScrollX()), maxY);
+					}
+				}
+			});
+		}
+	};
+
 	@JavascriptInterface
 	public void scrollToEnd() {
-		// Called from JavaScript (off the UI thread); wait briefly for MathJax layout before scrolling.
-		webview.postDelayed(new Runnable() {
-			@Override
-			public void run() {
-				// Scroll to the bottom of the rendered content (not of the larger empty layout viewport).
-				refreshContentSize(new Runnable() {
-					@Override
-					public void run() {
-						int maxY = maxWebViewScrollY();
-						if (maxY == Integer.MAX_VALUE) {
-							webview.pageDown(true);
-						} else {
-							webview.scrollTo(Math.min(webview.getScrollX(), maxWebViewScrollX()), maxY);
-						}
-					}
-				});
-			}
-		}, 1000);
+		// Called from JavaScript (off the UI thread); coalesce repeated requests onto one UI pass.
+		webview.removeCallbacks(scrollToEndRunnable);
+		webview.post(scrollToEndRunnable);
 	}
 
 	public boolean onEditorAction(TextView testview, int id, KeyEvent keyEvent) {

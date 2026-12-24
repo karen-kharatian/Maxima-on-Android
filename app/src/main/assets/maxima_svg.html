@@ -114,9 +114,22 @@ under test directory. The name of the file is sample-dynamic-2.html -->
 			}
 		};
 
+		var scrollRafId = 0;
 		window.scrollToEnd = function() {
-			window.MOA.scrollToEnd();
-		}
+			// Wait for the next layout frame so newly appended DOM/MathJax nodes have settled,
+			// and coalesce repeated scroll requests triggered by a single command.
+			if (window.requestAnimationFrame) {
+				if (scrollRafId) {
+					window.cancelAnimationFrame(scrollRafId);
+				}
+				scrollRafId = window.requestAnimationFrame(function() {
+					scrollRafId = 0;
+					window.MOA.scrollToEnd();
+				});
+			} else {
+				window.MOA.scrollToEnd();
+			}
+		};
 
 		RBT = function(text) {
 			var dectext = unescape(text);
