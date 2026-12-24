@@ -36,8 +36,8 @@ android {
         applicationId = "com.k_soft.maxima"
         minSdk = 24
         targetSdk = 37
-        versionCode = 7
-        versionName = "5.50.0-9"
+        versionCode = 8
+        versionName = "5.50.0-10"
     }
 
     buildTypes {
