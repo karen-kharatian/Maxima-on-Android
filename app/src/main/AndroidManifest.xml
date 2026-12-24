@@ -18,7 +18,6 @@
         </activity>
         <activity
             android:name="com.k_soft.maxima.HTMLActivity"
-            android:hardwareAccelerated="false"
             android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize|screenLayout|density"
             android:parentActivityName="com.k_soft.maxima.MaximaOnAndroidActivity"
             android:theme="@style/MOATheme" >

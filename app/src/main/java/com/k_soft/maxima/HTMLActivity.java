@@ -214,10 +214,6 @@ public class HTMLActivity extends AppCompatActivity {
 			}
 		});
 
-		if (!getIntent().getBooleanExtra("hwaccel", true)) {
-			webview.setLayerType(WebView.LAYER_TYPE_SOFTWARE, null);
-		}
-
 		String title = getIntent().getStringExtra("title");
 		if (title != null && !title.isEmpty()) {
 			setTitle(title);

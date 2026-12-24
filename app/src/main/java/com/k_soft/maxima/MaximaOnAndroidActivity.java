@@ -851,15 +851,15 @@ public class MaximaOnAndroidActivity extends AppCompatActivity implements
 			return true;
 		}
 		if (rawInput.equals("aboutme;")) {
-			showHTML("file:///android_asset/about.html", true, R.string.menu_about);
+			showHTML("file:///android_asset/about.html", R.string.menu_about);
 			return true;
 		}
 		if (rawInput.equals("man;")) {
-			showHTML(manen, true, R.string.menu_manual);
+			showHTML(manen, R.string.menu_manual);
 			return true;
 		}
 		if (rawInput.equals("manj;")) {
-			showHTML(manjp, true, R.string.menu_manual);
+			showHTML(manjp, R.string.menu_manual);
 			return true;
 		}
 
@@ -1054,11 +1054,10 @@ public class MaximaOnAndroidActivity extends AppCompatActivity implements
 		return MaximaText.substitute(input, pattern, replacement);
 	}
 
-	private void showHTML(String url, boolean hwaccel, int titleResId) {
+	private void showHTML(String url, int titleResId) {
 		Intent intent = new Intent(this, HTMLActivity.class);
 		intent.setAction(Intent.ACTION_VIEW);
 		intent.putExtra("url", url);
-		intent.putExtra("hwaccel", hwaccel);
 		intent.putExtra("title", getString(titleResId));
 		this.startActivity(intent);
 	}
@@ -1081,7 +1080,7 @@ public class MaximaOnAndroidActivity extends AppCompatActivity implements
 	private void showGraph() {
 		File graph = new File(internalDir, "maxout.html");
 		if (graph.exists()) {
-			showHTML("file://" + graph.getAbsolutePath(), false, R.string.menu_graph);
+			showHTML("file://" + graph.getAbsolutePath(), R.string.menu_graph);
 		} else {
 			Toast.makeText(this, getString(R.string.toast_no_graph), Toast.LENGTH_LONG).show();
 		}
@@ -1219,7 +1218,7 @@ public class MaximaOnAndroidActivity extends AppCompatActivity implements
 	public boolean onOptionsItemSelected(MenuItem item) {
 		int itemId = item.getItemId();
 		if (itemId == R.id.about) {
-			showHTML("file:///android_asset/about.html", true, R.string.menu_about);
+			showHTML("file:///android_asset/about.html", R.string.menu_about);
 			return true;
 		} else if (itemId == R.id.preference) {
 			showPreference();
