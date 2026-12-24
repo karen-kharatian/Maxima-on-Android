@@ -198,8 +198,8 @@ public class MaximaOnAndroidActivity extends AppCompatActivity implements
 				// wide viewport it does not reliably report the visible width.
 				applyLayoutWidth(sc, false);
 				refreshContentSize(null);
-				int outputSize = FontSizeHelper.getOutputSizePx(
-						settings.getString(FontSizeHelper.KEY_OUTPUT_FONT_SIZE, null));
+				int outputSize = FontSizePreference.getOutputSizePx(
+						settings.getString(FontSizePreference.KEY_OUTPUT_FONT_SIZE, null));
 				view.evaluateJavascript(
 						"if (window.ChangeExpSize) window.ChangeExpSize(" + outputSize + ");",
 						null);
@@ -262,7 +262,7 @@ public class MaximaOnAndroidActivity extends AppCompatActivity implements
 		webview.addJavascriptInterface(this, "MOA");
 
 		editText = (MultiAutoCompleteTextView) findViewById(R.id.editText1);
-		editText.setTextSize((float) FontSizeHelper.getInputSizeSp(settings.getString(FontSizeHelper.KEY_INPUT_FONT_SIZE, null)));
+		editText.setTextSize((float) FontSizePreference.getInputSizeSp(settings.getString(FontSizePreference.KEY_INPUT_FONT_SIZE, null)));
 		Boolean bflag=settings.getBoolean("autocompletion_check_box_pref", true);
 		if (bflag) {
 			editText.setThreshold(2);
@@ -393,13 +393,13 @@ public class MaximaOnAndroidActivity extends AppCompatActivity implements
 		} else {
 			manLangChanged=false;
 		}
-		if (changedSettings.contains(FontSizeHelper.KEY_INPUT_FONT_SIZE)) {
-			editText.setTextSize((float) FontSizeHelper.getInputSizeSp(
-					sharedPrefs.getString(FontSizeHelper.KEY_INPUT_FONT_SIZE, null)));
+		if (changedSettings.contains(FontSizePreference.KEY_INPUT_FONT_SIZE)) {
+			editText.setTextSize((float) FontSizePreference.getInputSizeSp(
+					sharedPrefs.getString(FontSizePreference.KEY_INPUT_FONT_SIZE, null)));
 		}
-		if (changedSettings.contains(FontSizeHelper.KEY_OUTPUT_FONT_SIZE)) {
-			int outputSize = FontSizeHelper.getOutputSizePx(
-					sharedPrefs.getString(FontSizeHelper.KEY_OUTPUT_FONT_SIZE, null));
+		if (changedSettings.contains(FontSizePreference.KEY_OUTPUT_FONT_SIZE)) {
+			int outputSize = FontSizePreference.getOutputSizePx(
+					sharedPrefs.getString(FontSizePreference.KEY_OUTPUT_FONT_SIZE, null));
 			webview.evaluateJavascript(
 					"if (window.ChangeExpSize) window.ChangeExpSize(" + outputSize + ");",
 					null);
@@ -866,8 +866,8 @@ public class MaximaOnAndroidActivity extends AppCompatActivity implements
 		if (!inited) {
 			SharedPreferences settings = PreferenceManager
 					.getDefaultSharedPreferences(thisActivity);
-			int newsize = FontSizeHelper.getOutputSizePx(
-					settings.getString(FontSizeHelper.KEY_OUTPUT_FONT_SIZE, null));
+			int newsize = FontSizePreference.getOutputSizePx(
+					settings.getString(FontSizePreference.KEY_OUTPUT_FONT_SIZE, null));
 			webview.evaluateJavascript(
 					"if (window.ChangeExpSize) window.ChangeExpSize(" + newsize + ");",
 					null);

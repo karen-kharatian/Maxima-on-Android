@@ -106,7 +106,7 @@ Maintains and actively develops this fork, modernizing its architecture, user in
 - **Zero permissions:** Removed the `INTERNET` permission from `AndroidManifest.xml`, leaving the app with no required permissions. External links now open directly in the device's default browser.
 
 **Build system & codebase**
-- **Codebase improvements:** Added, updated, and fixed numerous `Java`, `HTML`, and `XML` files, unit tests, and supporting resources.
+- **Codebase improvements:** Added, updated, and fixed numerous `Java`, `HTML`, and `XML` files, as well as supporting resources.
 - **Kotlin DSL migration:** Migrated Gradle build scripts from `Groovy DSL` to `Kotlin DSL` and authored the updated build configuration, making further development more efficient.
 - **SDK & dependency updates:** Updated project dependencies and moved to `target SDK 37`.
 - **Release optimization:** Enabled code minification and resource shrinking for release builds with ProGuard rules.

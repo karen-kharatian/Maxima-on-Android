@@ -16,9 +16,10 @@
         android:summary="%s"
         android:title="@string/pref_manual_language_title" />
     <!--
-        NOTE: The range, step and default value of the two FontSizePreference entries below
-        are defined in FontSizeHelper.java (DEFAULT_/MIN_/MAX_/STEP_ INPUT_SIZE and
-        OUTPUT_SIZE). app:previewMode selects which set of constants is used.
+        NOTE: The range and default value of the two FontSizePreference entries below
+        are defined in FontSizePreference.java (DEFAULT_/MIN_/MAX_ INPUT_SIZE and
+        OUTPUT_SIZE). The slider step is always 1. app:previewMode selects which set
+        of constants is used.
     -->
     <com.k_soft.maxima.FontSizePreference
         android:dialogTitle="@string/pref_input_font_size_title"
