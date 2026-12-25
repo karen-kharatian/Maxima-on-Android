@@ -4,8 +4,8 @@ import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
 
-public class MaximaTokenizerTest {
-    private final MaximaTokenizer tokenizer = new MaximaTokenizer();
+public class MaximaCompletionTokenizerTest {
+    private final MaximaCompletionTokenizer tokenizer = new MaximaCompletionTokenizer();
 
     @Test
     public void tokenStartsAfterDelimiter() {

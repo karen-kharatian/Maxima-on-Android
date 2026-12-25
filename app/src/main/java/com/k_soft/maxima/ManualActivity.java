@@ -47,6 +47,7 @@ import android.webkit.WebViewClient;
 import android.widget.Toast;
 
 public class ManualActivity extends AppCompatActivity implements OnTouchListener {
+	static final String SENDER = "ManualActivity";
 	WebView webview = null;
 
 	protected void onCreate(Bundle savedInstanceState) {
@@ -54,10 +55,10 @@ public class ManualActivity extends AppCompatActivity implements OnTouchListener
 		SystemBars.setUp(this);
 		// Back goes back in the manual's history first, then returns to Maxima.
 		getOnBackPressedDispatcher().addCallback(this, backInPage);
-		Intent backToMaxima = new Intent(this, MaximaOnAndroidActivity.class);
-		backToMaxima.putExtra("sender", "manualActivity");
+		Intent backToMaxima = new Intent(this, MainActivity.class);
+		backToMaxima.putExtra("sender", SENDER);
 		setResult(RESULT_OK, backToMaxima);
-		setContentView(R.layout.htmlactivity);
+		setContentView(R.layout.activity_local_page);
 		webview = (WebView) findViewById(R.id.webViewInHTMLActivity);
 		webview.getSettings().setJavaScriptEnabled(true);
 		webview.getSettings().setBuiltInZoomControls(true);
@@ -69,7 +70,7 @@ public class ManualActivity extends AppCompatActivity implements OnTouchListener
 			@Override
 			public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
 				// Open external links in the default browser instead of inside the manual WebView.
-				return HTMLActivity.openIfExternal(view.getContext(), request.getUrl());
+				return LocalPageActivity.openIfExternal(view.getContext(), request.getUrl());
 			}
 
 			@Override
@@ -219,10 +220,10 @@ public class ManualActivity extends AppCompatActivity implements OnTouchListener
 			Toast.makeText(this, msg, Toast.LENGTH_LONG).show();
 			return;
 		}
-		final Intent intent = new Intent(this, MaximaOnAndroidActivity.class);
+		final Intent intent = new Intent(this, MainActivity.class);
 		setResult(RESULT_OK, intent);
 		intent.putExtra("maxima command", maximacmd);
-		intent.putExtra("sender", "manualActivity");
+		intent.putExtra("sender", SENDER);
 
 		/*
 		 * 0.5 second after this method call is returned, the Manual activity

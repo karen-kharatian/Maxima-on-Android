@@ -51,7 +51,7 @@ import androidx.core.content.res.ResourcesCompat;
 import java.io.ByteArrayOutputStream;
 
 /** Shows a local page: a graph (maxout.html) or the About page. */
-public class HTMLActivity extends AppCompatActivity {
+public class LocalPageActivity extends AppCompatActivity {
 	WebView webview = null;
 	/* Back goes back in the page history first; enabled only while there is one. */
 	private final OnBackPressedCallback backInPage = new OnBackPressedCallback(false) {
@@ -131,7 +131,7 @@ public class HTMLActivity extends AppCompatActivity {
 		super.onCreate(savedInstanceState);
 		SystemBars.setUp(this);
 		getOnBackPressedDispatcher().addCallback(this, backInPage);
-		setContentView(R.layout.htmlactivity);
+		setContentView(R.layout.activity_local_page);
 		final String url = getIntent().getStringExtra("url");
 		final boolean isDark = ThemeHelper.isDarkMode(this);
 		final boolean isAbout = url != null && url.endsWith("/about.html");
@@ -211,7 +211,7 @@ public class HTMLActivity extends AppCompatActivity {
 		if (title != null && !title.isEmpty()) {
 			setTitle(title);
 		} else if (url != null) {
-			// Fallback title when HTMLActivity is launched without an explicit title extra.
+			// Fallback title when LocalPageActivity is launched without an explicit title extra.
 			if (url.endsWith("/about.html")) {
 				setTitle(R.string.menu_about);
 			} else if (url.endsWith("/maxout.html")) {

@@ -43,14 +43,14 @@ import android.widget.TextView;
  * <p>The default/min/max constants below are the single source of truth used
  * by both the settings dialog and the code that reads the stored preferences.
  * The slider step is always 1, so progress is simply {@code size - min}.
- * From the preference XML only {@code app:previewMode} ("input" or "formula")
+ * From the preferences XML only {@code app:previewMode} ("input" or "formula")
  * and {@code app:sizeUnit} are used.
  */
 public final class FontSizePreference extends DialogPreference {
     static final String KEY_INPUT_FONT_SIZE = "fontSize1";
     static final String KEY_OUTPUT_FONT_SIZE = "fontSize2";
 
-    // Changing these constants is enough; preference.xml does not declare them.
+    // Changing these constants is enough; preferences.xml does not declare them.
     private static final int DEFAULT_INPUT_SIZE = 20;
     private static final int MIN_INPUT_SIZE = 12;
     private static final int MAX_INPUT_SIZE = 36;
@@ -149,7 +149,7 @@ public final class FontSizePreference extends DialogPreference {
                 a.recycle();
             }
         }
-        // Range and default are chosen by the preview mode declared in preference.xml.
+        // Range and default are chosen by the preview mode declared in preferences.xml.
         int rawDefault;
         if (PREVIEW_MODE_FORMULA.equals(previewMode)) {
             minSize = MIN_OUTPUT_SIZE;
@@ -336,7 +336,7 @@ public final class FontSizePreference extends DialogPreference {
             String value = String.valueOf(currentSize);
             if (callChangeListener(value)) {
                 persistString(value);
-                // setSummary() already notifies the preference list of the change.
+                // setSummary() already notifies the preferences list of the change.
                 refreshSummary();
             }
         }

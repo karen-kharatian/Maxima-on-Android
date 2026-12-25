@@ -16,7 +16,7 @@
 }
 
 # Preserve Fragment and custom views instantiated by class name.
--keep public class com.k_soft.maxima.MoAPreferenceActivity$PrefsFragment {
+-keep public class com.k_soft.maxima.PreferencesActivity$PreferencesFragment {
     public <init>();
 }
 -keep public class com.k_soft.maxima.FontSizePreference {

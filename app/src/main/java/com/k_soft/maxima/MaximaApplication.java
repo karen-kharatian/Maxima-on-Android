@@ -24,7 +24,7 @@ import android.app.Application;
 /**
  * Applies the user's selected theme mode before any Activity is created.
  */
-public final class MoAApplication extends Application {
+public final class MaximaApplication extends Application {
     @Override
     public void onCreate() {
         super.onCreate();

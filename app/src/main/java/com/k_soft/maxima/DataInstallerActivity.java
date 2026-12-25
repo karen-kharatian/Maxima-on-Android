@@ -1,7 +1,10 @@
 /*
     Copyright (C) 2012-2019 Yasuaki Honda (yasuaki.honda@gmail.com)
+	Copyright (C) 2026 Karen Kharatian (https://github.com/karen-kharatian)
 
     This file is part of MaximaOnAndroid.
+    Originally developed by Yasuaki Honda.
+	This fork is maintained and further developed by Karen Kharatian.
 
     This program is free software: you can redistribute it and/or modify
 	it under the terms of the GNU General Public License as published by
@@ -43,7 +46,8 @@ import androidx.appcompat.app.AppCompatActivity;
  * maxima-<version>.zip. The programs themselves are installed by the package
  * installer into nativeLibraryDir.
  */
-public final class MOAInstallerActivity extends AppCompatActivity {
+public final class DataInstallerActivity extends AppCompatActivity {
+	static final String SENDER = "DataInstallerActivity";
 	private static final String TAG = "MoA";
 	private static final long REQUIRED_MB = 85;
 
@@ -67,14 +71,14 @@ public final class MOAInstallerActivity extends AppCompatActivity {
 			public void handleOnBackPressed() {
 			}
 		});
-		setContentView(R.layout.moainstallerview);
+		setContentView(R.layout.activity_data_installer);
 		msg = findViewById(R.id.installStatus);
 		final String version = getIntent().getStringExtra("version");
 		executor.execute(() -> {
             final boolean ok = install(version);
             runOnUiThread(() -> {
                 Intent data = new Intent();
-                data.putExtra("sender", "MOAInstallerActivity");
+                data.putExtra("sender", SENDER);
                 setResult(ok ? RESULT_OK : RESULT_CANCELED, data);
                 finish();
             });

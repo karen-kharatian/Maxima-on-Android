@@ -34,7 +34,7 @@ import android.preference.PreferenceManager;
 
 import androidx.appcompat.app.AppCompatActivity;
 
-public final class MoAPreferenceActivity extends AppCompatActivity {
+public final class PreferencesActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -43,7 +43,7 @@ public final class MoAPreferenceActivity extends AppCompatActivity {
         if (savedInstanceState == null) {
             getFragmentManager()
                     .beginTransaction()
-                    .replace(android.R.id.content, new PrefsFragment())
+                    .replace(android.R.id.content, new PreferencesFragment())
                     .commit();
         }
     }
@@ -52,11 +52,11 @@ public final class MoAPreferenceActivity extends AppCompatActivity {
      * Hosts the framework preference hierarchy inside AppCompatActivity so the
      * existing ListView-based preference layout and dialogs remain unchanged.
      */
-    public static class PrefsFragment extends PreferenceFragment implements OnSharedPreferenceChangeListener {
+    public static class PreferencesFragment extends PreferenceFragment implements OnSharedPreferenceChangeListener {
         @Override
         public void onCreate(Bundle savedInstanceState) {
             super.onCreate(savedInstanceState);
-            addPreferencesFromResource(R.xml.preference);
+            addPreferencesFromResource(R.xml.preferences);
             refreshAllSummaries();
         }
 

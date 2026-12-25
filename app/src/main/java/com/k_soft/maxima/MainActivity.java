@@ -91,7 +91,7 @@ import java.util.concurrent.Semaphore;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-public class MaximaOnAndroidActivity extends AppCompatActivity implements
+public class MainActivity extends AppCompatActivity implements
 		TextView.OnEditorActionListener, OnTouchListener {
 	boolean inited=false; /* expSize initialize is done or not */
 	String[] mcmdArray = null; /* manual example input will be stored. */
@@ -108,14 +108,14 @@ public class MaximaOnAndroidActivity extends AppCompatActivity implements
 	ImageButton enterB;
 	ProgressBar calcProgressBar;
 	WebView webview;
-	CommandExec maximaProccess;
+	MaximaProcess maximaProccess;
 	private final ExecutorService maximaExecutor = Executors.newSingleThreadExecutor();
 	private static final int SIGINT = 2;
 	private volatile boolean isComputing = false;
 	private volatile boolean isExiting = false;
 	private volatile boolean isMaximaReady = false;
 	private volatile boolean isInterruptRequested = false;
-	private volatile CommandExec activeQepcadProcess = null;
+	private volatile MaximaProcess activeQepcadProcess = null;
 	// JS-escaped copy of the latest Maxima input prompt (e.g. "(%i1) ").
 	private volatile String lastPrompt = "(%i1) ";
 	File internalDir;
@@ -123,7 +123,7 @@ public class MaximaOnAndroidActivity extends AppCompatActivity implements
 	private static final int READ_REQUEST_CODE = 42;
 	private static final long SCRIPT_FILE_MAX_SIZE = 10000000L;
 	private Boolean appliedDarkMode = null;
-	/* Settings changed in MoAPreferenceActivity; applied in onResume(). */
+	/* Settings changed in PreferencesActivity; applied in onResume(). */
 	private final Set<String> changedSettings = new HashSet<String>();
 	private final SharedPreferences.OnSharedPreferenceChangeListener settingsListener =
 			new SharedPreferences.OnSharedPreferenceChangeListener() {
@@ -142,19 +142,19 @@ public class MaximaOnAndroidActivity extends AppCompatActivity implements
 		getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
 			@Override
 			public void handleOnBackPressed() {
-				Toast.makeText(MaximaOnAndroidActivity.this, getString(R.string.quit_hint),
+				Toast.makeText(MainActivity.this, getString(R.string.quit_hint),
 						Toast.LENGTH_LONG).show();
 			}
 		});
 		maximaURL = "file:///android_asset/maxima_svg.html";
-		PreferenceManager.setDefaultValues(this, R.xml.preference, false);
+		PreferenceManager.setDefaultValues(this, R.xml.preferences, false);
 		SharedPreferences settings = PreferenceManager
 				.getDefaultSharedPreferences(this);
 		manURL = migrateManualURL(settings);
 		settings.registerOnSharedPreferenceChangeListener(settingsListener);
 		deleteTemporaryScripts();
 
-		setContentView(R.layout.main);
+		setContentView(R.layout.activity_main);
 		SystemBars.setUpWithColoredStatusBar(
 				this,
 				findViewById(R.id.toolbarContainer),
@@ -173,7 +173,7 @@ public class MaximaOnAndroidActivity extends AppCompatActivity implements
 			@Override
 			public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
 				// Open external links in the default browser instead of replacing the console page.
-				return HTMLActivity.openIfExternal(view.getContext(), request.getUrl());
+				return LocalPageActivity.openIfExternal(view.getContext(), request.getUrl());
 			}
 
 			@Override
@@ -186,7 +186,7 @@ public class MaximaOnAndroidActivity extends AppCompatActivity implements
 
 			public void onPageFinished(WebView view, String url) {
 				SharedPreferences settings = PreferenceManager
-						.getDefaultSharedPreferences(MaximaOnAndroidActivity.this);
+						.getDefaultSharedPreferences(MainActivity.this);
 				float sc = settings.getFloat("maxima main scale", 1.75f);
 				view.setInitialScale((int) (100 * sc));
 				// With wide viewport enabled (see onCreate) the layout width no longer follows the
@@ -271,17 +271,17 @@ public class MaximaOnAndroidActivity extends AppCompatActivity implements
 		editText.setOnEditorActionListener(this);
 		completionAdapter =
 				new ArrayAdapter<String>(this,
-						R.layout.moa_dropdown_item, getResources().getStringArray(R.array.MaximaCompletionList)) {
+						R.layout.item_completion, getResources().getStringArray(R.array.maxima_completions)) {
 					@Override
 					public View getView(int position, View convertView, ViewGroup parent) {
 						View view = super.getView(position, convertView, parent);
 						if (view instanceof TextView) {
 							// Apply theme colors explicitly because this Activity opts out of uiMode recreation.
-							int colorRes = ThemeHelper.isDarkMode(MaximaOnAndroidActivity.this)
+							int colorRes = ThemeHelper.isDarkMode(MainActivity.this)
 									? R.color.moa_popup_text_dark
 									: R.color.moa_popup_text_light;
 							ColorStateList colors = ContextCompat.getColorStateList(
-									MaximaOnAndroidActivity.this, colorRes);
+									MainActivity.this, colorRes);
 							if (colors != null) {
 								((TextView) view).setTextColor(colors);
 							}
@@ -289,7 +289,7 @@ public class MaximaOnAndroidActivity extends AppCompatActivity implements
 						return view;
 					}
 				};
-		editText.setTokenizer(new MaximaTokenizer());
+		editText.setTokenizer(new MaximaCompletionTokenizer());
 		editText.setAdapter(completionAdapter);
 		webview.setOnTouchListener(this);
 
@@ -321,7 +321,7 @@ public class MaximaOnAndroidActivity extends AppCompatActivity implements
 				|| !((new File(internalDir + "/init.lisp")).exists())
 				|| !(new File(internalDir + "/maxima-" + mvers.versionString()))
 				.exists()) {
-			Intent intent = new Intent(this, MOAInstallerActivity.class);
+			Intent intent = new Intent(this, DataInstallerActivity.class);
 			intent.setAction(Intent.ACTION_VIEW);
 			intent.putExtra("version", mvers.versionString());
 			this.startActivityForResult(intent, 0);
@@ -344,14 +344,14 @@ public class MaximaOnAndroidActivity extends AppCompatActivity implements
 			if (resultCode == RESULT_OK && data != null && data.getData() != null) {
 				copyScriptFileToInputArea(data.getData());
 			}
-		} else if ("manualActivity".equals(sender)) {
+		} else if (ManualActivity.SENDER.equals(sender)) {
 			if (resultCode == RESULT_OK) {
 				String mcmd = data.getStringExtra("maxima command");
 				if (mcmd != null) {
 					copyExample(mcmd);
 				}
 			}
-		} else if ("MOAInstallerActivity".equals(sender)) {
+		} else if (DataInstallerActivity.SENDER.equals(sender)) {
 			if (resultCode == RESULT_OK) {
 				/* everything is installed properly. */
 				mvers.saveVersToSharedPrefs(this);
@@ -422,7 +422,7 @@ public class MaximaOnAndroidActivity extends AppCompatActivity implements
 	@Override
 	public void onConfigurationChanged(Configuration newConfig) {
 		super.onConfigurationChanged(newConfig);
-		// MaximaOnAndroidActivity opts out of uiMode recreation to keep Maxima running, so update colors in place.
+		// MainActivity opts out of uiMode recreation to keep Maxima running, so update colors in place.
 		applyThemeToViews();
 	}
 
@@ -451,7 +451,7 @@ public class MaximaOnAndroidActivity extends AppCompatActivity implements
 			Context themedContext = new ContextThemeWrapper(
 					this, dark ? R.style.MOAToolbarContextDark : R.style.MOAToolbarContextLight);
 			Toolbar newToolbar = (Toolbar) LayoutInflater.from(themedContext)
-					.inflate(R.layout.main_toolbar, toolbarContainer, false);
+					.inflate(R.layout.toolbar_main, toolbarContainer, false);
 			toolbarContainer.addView(newToolbar);
 			setSupportActionBar(newToolbar);
 			invalidateOptionsMenu();
@@ -532,7 +532,7 @@ public class MaximaOnAndroidActivity extends AppCompatActivity implements
 		isExiting = true;
 		PreferenceManager.getDefaultSharedPreferences(this)
 				.unregisterOnSharedPreferenceChangeListener(settingsListener);
-		CommandExec qepcad = activeQepcadProcess;
+		MaximaProcess qepcad = activeQepcadProcess;
 		if (qepcad != null) {
 			qepcad.destroyForcibly();
 		}
@@ -580,7 +580,7 @@ public class MaximaOnAndroidActivity extends AppCompatActivity implements
 			env.put("GNUPLOT_JS_DIR", internalDir + "/additions/gnuplot/js");
 			// Remove any stale PID file from a previous session before launching Maxima.
 			new File(internalDir, "maxima.pid").delete();
-			maximaProccess = new CommandExec();
+			maximaProccess = new MaximaProcess();
 			try {
 				maximaProccess.execCommand(list, env, internalDir);
 				String startupPrompt = MaximaText.extractTrailingPrompt(maximaProccess.getProcessResult());
@@ -893,7 +893,7 @@ public class MaximaOnAndroidActivity extends AppCompatActivity implements
 		}
 		if (!inited) {
 			SharedPreferences settings = PreferenceManager
-					.getDefaultSharedPreferences(MaximaOnAndroidActivity.this);
+					.getDefaultSharedPreferences(MainActivity.this);
 			int newsize = FontSizePreference.getOutputSizePx(
 					settings.getString(FontSizePreference.KEY_OUTPUT_FONT_SIZE, null));
 			webview.evaluateJavascript(
@@ -953,7 +953,7 @@ public class MaximaOnAndroidActivity extends AppCompatActivity implements
 		if (!isComputing || isExiting || isInterruptRequested) {
 			return;
 		}
-		CommandExec qepcad = activeQepcadProcess;
+		MaximaProcess qepcad = activeQepcadProcess;
 		if (qepcad != null) {
 			isInterruptRequested = true;
 			invalidateOptionsMenu();
@@ -1029,7 +1029,7 @@ public class MaximaOnAndroidActivity extends AppCompatActivity implements
 					list.add(internalDir + "/qepcad_input.txt");
 					list.add(internalDir + "/qepcad_output.txt");
 					list.add(internalDir + "/additions/qepcad");
-					CommandExec qepcadcom = new CommandExec();
+					MaximaProcess qepcadcom = new MaximaProcess();
 					activeQepcadProcess = qepcadcom;
 					if (isInterruptRequested) {
 						activeQepcadProcess = null;
@@ -1090,7 +1090,7 @@ public class MaximaOnAndroidActivity extends AppCompatActivity implements
 				runOnUiThread(new Runnable() {
 					@Override
 					public void run() {
-						Toast.makeText(MaximaOnAndroidActivity.this, "All examples are executed.",
+						Toast.makeText(MainActivity.this, "All examples are executed.",
 								Toast.LENGTH_LONG).show();
 					}
 				});
@@ -1183,7 +1183,7 @@ public class MaximaOnAndroidActivity extends AppCompatActivity implements
 	}
 
 	private void showHTML(String url, int titleResId) {
-		Intent intent = new Intent(this, HTMLActivity.class);
+		Intent intent = new Intent(this, LocalPageActivity.class);
 		intent.setAction(Intent.ACTION_VIEW);
 		intent.putExtra("url", url);
 		intent.putExtra("title", getString(titleResId));
@@ -1191,7 +1191,7 @@ public class MaximaOnAndroidActivity extends AppCompatActivity implements
 	}
 
 	private void showPreference() {
-		Intent intent = new Intent(this, MoAPreferenceActivity.class);
+		Intent intent = new Intent(this, PreferencesActivity.class);
 		intent.setAction(Intent.ACTION_VIEW);
 		this.startActivity(intent);
 	}
@@ -1240,14 +1240,14 @@ public class MaximaOnAndroidActivity extends AppCompatActivity implements
 			return;
 		}
 		isExiting = true;
-		CommandExec qepcad = activeQepcadProcess;
+		MaximaProcess qepcad = activeQepcadProcess;
 		if (qepcad != null) {
 			qepcad.destroyForcibly();
 		}
 		if (maximaProccess != null) {
 			if (!isComputing && sem.tryAcquire()) {
 				// Maxima is idle: ask it to quit cleanly off the UI thread, then destroy as a fallback.
-				final CommandExec proc = maximaProccess;
+				final MaximaProcess proc = maximaProccess;
 				new Thread(new Runnable() {
 					@Override
 					public void run() {

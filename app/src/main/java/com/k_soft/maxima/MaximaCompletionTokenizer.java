@@ -28,7 +28,7 @@ import android.widget.MultiAutoCompleteTextView;
  * Created by yasube on 2017/03/08.
  */
 
-public class MaximaTokenizer implements MultiAutoCompleteTextView.Tokenizer {
+public class MaximaCompletionTokenizer implements MultiAutoCompleteTextView.Tokenizer {
     // Include space as a delimiter so autocompletion triggers on keywords after spaces
     // (e.g. "thru" and "do" in "for i:1 thru 10 do ...").
     String delimiter = "()[],.;:+*/-=<>`!#$%&'^ ";

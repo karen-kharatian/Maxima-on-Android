@@ -5,7 +5,7 @@
     android:layout_height="wrap_content"
     android:orientation="vertical"
     android:padding="8dp"
-    tools:context="com.k_soft.maxima.MOAInstallerActivity" >
+    tools:context="com.k_soft.maxima.DataInstallerActivity" >
 
     <TextView
         android:id="@+id/installStatus"

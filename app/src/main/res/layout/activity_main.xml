@@ -13,7 +13,7 @@
         android:background="?attr/colorPrimary"
         android:elevation="4dp">
 
-        <include layout="@layout/main_toolbar" />
+        <include layout="@layout/toolbar_main" />
     </FrameLayout>
 
     <!-- Keep the WebView container (index 0) and the input row (index 1) in a LinearLayout so test matchers remain valid. -->

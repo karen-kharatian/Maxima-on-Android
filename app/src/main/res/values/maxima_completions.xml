@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools">
     <!-- Maxima function and variable names intentionally contain digits and abbreviations like "thru". -->
-    <string-array name="MaximaCompletionList" tools:ignore="Typos">
+    <string-array name="maxima_completions" tools:ignore="Typos">
         <item>e_to_numlog</item>
         <item>edispflag</item>
         <item>emode</item>
