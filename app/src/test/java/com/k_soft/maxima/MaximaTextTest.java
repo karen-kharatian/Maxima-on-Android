@@ -1,5 +1,8 @@
 package com.k_soft.maxima;
 
+import java.util.Arrays;
+import java.util.Collections;
+
 import org.junit.Test;
 
 import static org.junit.Assert.assertArrayEquals;
@@ -26,6 +29,57 @@ public class MaximaTextTest {
         assertEquals("", MaximaText.terminateCommand("   \n\t"));
         assertEquals("42\\;;", MaximaText.terminateCommand("42\\;"));
         assertEquals("42\\\\;", MaximaText.terminateCommand("42\\\\;"));
+    }
+
+    @Test
+    public void splitCommandsSplitsMultipleTopLevelStatements() {
+        String drawCmd = "load(draw)$\n"
+                + "draw3d(\n"
+                + "    enhanced3d = true,\n"
+                + "    explicit(sin(sqrt(x^2 + y^2)) / sqrt(x^2 + y^2), x, -10, 10, y, -10, 10)\n"
+                + ");";
+        assertEquals(
+                Arrays.asList(
+                        "load(draw)$",
+                        "draw3d(\n"
+                                + "    enhanced3d = true,\n"
+                                + "    explicit(sin(sqrt(x^2 + y^2)) / sqrt(x^2 + y^2), x, -10, 10, y, -10, 10)\n"
+                                + ");"),
+                MaximaText.splitCommands(drawCmd));
+        assertEquals(Arrays.asList("a: 1$", "b: 2;"), MaximaText.splitCommands("a: 1$ b: 2"));
+        assertEquals(Arrays.asList("42;"), MaximaText.splitCommands("42;;"));
+        assertEquals(Arrays.asList("load(draw)$"), MaximaText.splitCommands("load(draw)$$"));
+        assertEquals(Collections.<String>emptyList(), MaximaText.splitCommands("   \n\t  "));
+        assertEquals(Collections.<String>emptyList(), MaximaText.splitCommands("/* only comment */"));
+        assertEquals(Arrays.asList("42;"), MaximaText.splitCommands("42; /* trailing comment */"));
+    }
+
+    @Test
+    public void splitCommandsRespectsStringsCommentsEscapesAndLineCommands() {
+        assertEquals(
+                Arrays.asList("print(\"a; b$ c\");", "42;"),
+                MaximaText.splitCommands("print(\"a; b$ c\"); 42;"));
+        assertEquals(
+                Arrays.asList("/* /* ; */ $ */ a: 1$", "b: 2;"),
+                MaximaText.splitCommands("/* /* ; */ $ */ a: 1$ b: 2;"));
+        assertEquals(
+                Arrays.asList("42\\;;"),
+                MaximaText.splitCommands("42\\;"));
+        assertEquals(
+                Arrays.asList("42\\\\;"),
+                MaximaText.splitCommands("42\\\\;"));
+        assertEquals(
+                Arrays.asList(":lisp (+ 1 2)", "42;"),
+                MaximaText.splitCommands(":lisp (+ 1 2)\n42"));
+        assertEquals(
+                Arrays.asList(":lisp (progn\n  (+ 1 2))", "42;"),
+                MaximaText.splitCommands(":lisp (progn\n  (+ 1 2))\n42"));
+        assertEquals(
+                Arrays.asList("? sin", "42;"),
+                MaximaText.splitCommands("? sin\n42;"));
+        assertEquals(
+                Arrays.asList("for i:1 thru 3 do print(i);", "42;"),
+                MaximaText.splitCommands("for i:1 thru 3 do print(i); 42;"));
     }
 
     @Test

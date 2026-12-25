@@ -58,6 +58,27 @@ final class MaximaText {
         return i;
     }
 
+    private static String trimSegment(String cmd, int start, int end) {
+        while (start < end && isTrailingWhitespace(cmd.charAt(start))) {
+            start++;
+        }
+        while (end > start && isTrailingWhitespace(cmd.charAt(end - 1))) {
+            end--;
+        }
+        return cmd.substring(start, end);
+    }
+
+    private static boolean isLispCommand(String cmd, int start, int end) {
+        if (!cmd.regionMatches(true, start, ":lisp", 0, 5)) {
+            return false;
+        }
+        if (start + 5 >= end || isTrailingWhitespace(cmd.charAt(start + 5))) {
+            return true;
+        }
+        return cmd.regionMatches(true, start, ":lisp-quiet", 0, 11)
+                && (start + 11 >= end || isTrailingWhitespace(cmd.charAt(start + 11)));
+    }
+
     /** Removes trailing whitespace (including CR/LF and NBSP). */
     static String trimTrailingWhitespace(String cmd) {
         return cmd.substring(0, trimmedEnd(cmd) + 1);
@@ -96,6 +117,135 @@ final class MaximaText {
         } else {
             return cmd.substring(0, i + 1) + ';';
         }
+    }
+
+    /**
+     * Splits input into individual top-level Maxima commands so each command
+     * can be sent and read up to its own 0x04 prompt marker without shifting
+     * subsequent outputs. Respects strings, nested block comments, escaped
+     * characters, and newline-terminated ':' / '?' commands.
+     *
+     * Empty or comment-only segments (including redundant terminators such as
+     * the second ';' in "42;;") are dropped so they do not produce stray
+     * syntax errors or extra prompts.
+     */
+    static List<String> splitCommands(String cmd) {
+        List<String> commands = new ArrayList<String>();
+        int end = trimmedEnd(cmd) + 1;
+        boolean inString = false;
+        int commentDepth = 0;
+        boolean hasCode = false;
+        boolean inLineCmd = false;
+        boolean inLispCmd = false;
+        int lispParenDepth = 0;
+        int segStart = 0;
+
+        for (int i = 0; i < end; i++) {
+            char c = cmd.charAt(i);
+            if (commentDepth > 0) {
+                if (c == '/' && i + 1 < end && cmd.charAt(i + 1) == '*') {
+                    commentDepth++;
+                    i++;
+                } else if (c == '*' && i + 1 < end && cmd.charAt(i + 1) == '/') {
+                    commentDepth--;
+                    i++;
+                }
+                continue;
+            }
+            if (inString) {
+                if (c == '\\') {
+                    if (i + 1 < end) {
+                        i++;
+                    }
+                } else if (c == '"') {
+                    inString = false;
+                }
+                continue;
+            }
+            if (inLineCmd) {
+                if (inLispCmd) {
+                    if (c == ';') {
+                        // Lisp line comment runs to end of line.
+                        while (i < end && cmd.charAt(i) != '\n' && cmd.charAt(i) != '\r') {
+                            i++;
+                        }
+                        c = i < end ? cmd.charAt(i) : '\n';
+                    } else if (c == '"') {
+                        inString = true;
+                        continue;
+                    } else if (c == '#' && i + 1 < end && cmd.charAt(i + 1) == '\\') {
+                        // Skip Lisp character literal (e.g. #\(, #\), #\;).
+                        i += 2;
+                        continue;
+                    } else if (c == '(') {
+                        lispParenDepth++;
+                        continue;
+                    } else if (c == ')' && lispParenDepth > 0) {
+                        lispParenDepth--;
+                        continue;
+                    }
+                }
+                if ((c == '\n' || c == '\r') && (!inLispCmd || lispParenDepth == 0)) {
+                    String seg = trimSegment(cmd, segStart, i);
+                    if (!seg.isEmpty()) {
+                        commands.add(seg);
+                    }
+                    if (c == '\r' && i + 1 < end && cmd.charAt(i + 1) == '\n') {
+                        i++;
+                    }
+                    segStart = i + 1;
+                    hasCode = false;
+                    inLineCmd = false;
+                    inLispCmd = false;
+                    lispParenDepth = 0;
+                }
+                continue;
+            }
+            if (c == '\\') {
+                hasCode = true;
+                if (i + 1 < end) {
+                    i++;
+                }
+                continue;
+            }
+            if (c == '"') {
+                hasCode = true;
+                inString = true;
+                continue;
+            }
+            if (c == '/' && i + 1 < end && cmd.charAt(i + 1) == '*') {
+                commentDepth = 1;
+                i++;
+                continue;
+            }
+            if (c == ';' || c == '$') {
+                if (hasCode) {
+                    String seg = trimSegment(cmd, segStart, i + 1);
+                    if (!seg.isEmpty()) {
+                        commands.add(seg);
+                    }
+                }
+                segStart = i + 1;
+                hasCode = false;
+                continue;
+            }
+            if (!isTrailingWhitespace(c)) {
+                if (!hasCode && (c == ':' || c == '?')) {
+                    inLineCmd = true;
+                    inLispCmd = (c == ':') && isLispCommand(cmd, i, end);
+                    lispParenDepth = 0;
+                }
+                hasCode = true;
+            }
+        }
+
+        if (hasCode) {
+            String seg = trimSegment(cmd, segStart, end);
+            if (!seg.isEmpty()) {
+                commands.add(inLineCmd ? seg : terminateCommand(seg));
+            }
+        }
+        return commands;
     }
 
     /**

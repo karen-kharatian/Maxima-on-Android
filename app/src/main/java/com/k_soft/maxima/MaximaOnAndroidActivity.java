@@ -917,19 +917,19 @@ public class MaximaOnAndroidActivity extends AppCompatActivity implements
 			}
 			return;
 		}
-		final String cmdstr = MaximaText.terminateCommand(rawInput);
-		if (cmdstr.isEmpty()) {
+		final List<String> commands = MaximaText.splitCommands(rawInput);
+		if (commands.isEmpty()) {
 			return;
 		}
 		isInterruptRequested = false;
 		setComputing(true);
 		webview.loadUrl("javascript:window.UpdateInput('"
-				+ MaximaText.escapeForJsInput(cmdstr) + "<br>" + "')");
+				+ MaximaText.escapeForJsInput(commands.get(0)) + "<br>" + "')");
 
 		maximaExecutor.execute(new Runnable() {
 			@Override
 			public void run() {
-				executeMaximaCommand(cmdstr, fromInputField ? rawInput : null);
+				executeMaximaCommands(commands, fromInputField ? rawInput : null);
 			}
 		});
 	}
@@ -970,8 +970,12 @@ public class MaximaOnAndroidActivity extends AppCompatActivity implements
 		android.os.Process.sendSignal(pid, SIGINT);
 	}
 
-	/** Runs a Maxima command off the UI thread so the interface stays responsive. */
-	private void executeMaximaCommand(final String cmdstr, final String rawInput) {
+	/**
+	 * Runs one or more top-level Maxima commands sequentially off the UI thread,
+	 * waiting for each command's 0x04 prompt marker before sending the next so
+	 * Maxima's responses cannot shift behind subsequent inputs.
+	 */
+	private void executeMaximaCommands(final List<String> commands, final String rawInput) {
 		boolean acquired = false;
 		try {
 			sem.acquire();
@@ -980,64 +984,90 @@ public class MaximaOnAndroidActivity extends AppCompatActivity implements
 				return;
 			}
 			removeTmpFiles();
-			maximaProccess.maximaCmd(cmdstr + "\n");
-			if (isExiting) {
-				return;
-			}
-			String resString = maximaProccess.getProcessResult();
-			maximaProccess.clearStringBuilder();
-
-			while (isStartQepcadString(resString)) {
+			for (int idx = 0; idx < commands.size(); idx++) {
+				if (isExiting || isInterruptRequested) {
+					break;
+				}
+				final String cmdstr = commands.get(idx);
+				if (idx > 0) {
+					final String echoed = MaximaText.escapeForJsInput(cmdstr);
+					runOnUiThread(new Runnable() {
+						@Override
+						public void run() {
+							if (!isExiting && webview != null) {
+								webview.loadUrl("javascript:window.UpdateInput('" + echoed + "<br>')");
+							}
+						}
+					});
+				}
+				maximaProccess.maximaCmd(cmdstr + "\n");
 				if (isExiting) {
 					return;
 				}
-				if (isInterruptRequested) {
-					try {
-						maximaProccess.maximaCmd("qepcad aborted\n");
-					} catch (Exception e) {
-					}
-					resString = maximaProccess.getProcessResult();
-					maximaProccess.clearStringBuilder();
-					break;
-				}
-				List<String> list = new ArrayList<String>();
-				// qepcad reads its help file from $qe/bin and talks to maxima via files.
-				list.add("/system/bin/sh");
-				list.add("-c");
-				list.add("qe=\"$3\"; export qe; exec \"$0\" < \"$1\" > \"$2\"");
-				list.add(NativeBinaries.path(this, NativeBinaries.QEPCAD));
-				list.add(internalDir + "/qepcad_input.txt");
-				list.add(internalDir + "/qepcad_output.txt");
-				list.add(internalDir + "/additions/qepcad");
-				CommandExec qepcadcom = new CommandExec();
-				activeQepcadProcess = qepcadcom;
-				if (isInterruptRequested) {
-					activeQepcadProcess = null;
-					try {
-						maximaProccess.maximaCmd("qepcad aborted\n");
-					} catch (Exception e) {
-					}
-					resString = maximaProccess.getProcessResult();
-					maximaProccess.clearStringBuilder();
-					break;
-				}
-				try {
-					qepcadcom.execCommand(list);
-				} catch (Exception e) {
-				} finally {
-					activeQepcadProcess = null;
-				}
-				if (isExiting) {
-					return;
-				}
-				boolean aborted = isInterruptRequested;
-				try {
-					maximaProccess.maximaCmd(aborted ? "qepcad aborted\n" : "qepcad finished\n");
-				} catch (Exception e) {
-				}
-				resString = maximaProccess.getProcessResult();
+				String resString = maximaProccess.getProcessResult();
 				maximaProccess.clearStringBuilder();
-				if (aborted) {
+
+				while (isStartQepcadString(resString)) {
+					if (isExiting) {
+						return;
+					}
+					if (isInterruptRequested) {
+						try {
+							maximaProccess.maximaCmd("qepcad aborted\n");
+						} catch (Exception e) {
+						}
+						resString = maximaProccess.getProcessResult();
+						maximaProccess.clearStringBuilder();
+						break;
+					}
+					List<String> list = new ArrayList<String>();
+					// qepcad reads its help file from $qe/bin and talks to maxima via files.
+					list.add("/system/bin/sh");
+					list.add("-c");
+					list.add("qe=\"$3\"; export qe; exec \"$0\" < \"$1\" > \"$2\"");
+					list.add(NativeBinaries.path(this, NativeBinaries.QEPCAD));
+					list.add(internalDir + "/qepcad_input.txt");
+					list.add(internalDir + "/qepcad_output.txt");
+					list.add(internalDir + "/additions/qepcad");
+					CommandExec qepcadcom = new CommandExec();
+					activeQepcadProcess = qepcadcom;
+					if (isInterruptRequested) {
+						activeQepcadProcess = null;
+						try {
+							maximaProccess.maximaCmd("qepcad aborted\n");
+						} catch (Exception e) {
+						}
+						resString = maximaProccess.getProcessResult();
+						maximaProccess.clearStringBuilder();
+						break;
+					}
+					try {
+						qepcadcom.execCommand(list);
+					} catch (Exception e) {
+					} finally {
+						activeQepcadProcess = null;
+					}
+					if (isExiting) {
+						return;
+					}
+					boolean aborted = isInterruptRequested;
+					try {
+						maximaProccess.maximaCmd(aborted ? "qepcad aborted\n" : "qepcad finished\n");
+					} catch (Exception e) {
+					}
+					resString = maximaProccess.getProcessResult();
+					maximaProccess.clearStringBuilder();
+					if (aborted) {
+						break;
+					}
+				}
+				if (isExiting) {
+					return;
+				}
+				String trailingPrompt = displayMaximaCmdResults(resString);
+				// Stop on interactive prompts (e.g. asksign/read) or interrupts instead
+				// of feeding the next queued command as the answer.
+				if (idx < commands.size() - 1 && (isInterruptRequested || trailingPrompt == null)) {
 					break;
 				}
 			}
@@ -1055,7 +1085,16 @@ public class MaximaOnAndroidActivity extends AppCompatActivity implements
 					}
 				});
 			}
-			displayMaximaCmdResults(resString);
+			if (allExampleFinished) {
+				allExampleFinished = false;
+				runOnUiThread(new Runnable() {
+					@Override
+					public void run() {
+						Toast.makeText(MaximaOnAndroidActivity.this, "All examples are executed.",
+								Toast.LENGTH_LONG).show();
+					}
+				});
+			}
 		} catch (InterruptedException e) {
 			Thread.currentThread().interrupt();
 		} catch (IOException e) {
@@ -1109,11 +1148,18 @@ public class MaximaOnAndroidActivity extends AppCompatActivity implements
 		}
 	}
 
-	private void displayMaximaCmdResults(String resString) {
+	/**
+	 * Renders Maxima output into the WebView and returns the trailing top-level
+	 * input prompt (e.g. "(%i2) "), or null if Maxima stopped at an interactive
+	 * prompt or EOF.
+	 */
+	private String displayMaximaCmdResults(String resString) {
+		String trailingPrompt = null;
 		String[] resArray = resString.split("\\$\\$\\$\\$\\$\\$");
 		if (resArray.length > 0 && (resArray.length - 1) % 2 == 0) {
 			String prompt = MaximaText.extractTrailingPrompt(resArray[resArray.length - 1]);
 			if (prompt != null) {
+				trailingPrompt = prompt;
 				lastPrompt = prompt;
 			}
 		}
@@ -1133,16 +1179,7 @@ public class MaximaOnAndroidActivity extends AppCompatActivity implements
 				runOnUiThread(new Runnable() {@Override public void run() {webview.loadUrl(urlstr);}});
 			}
 		}
-		if (allExampleFinished) {
-			allExampleFinished = false;
-			runOnUiThread(new Runnable() {
-				@Override
-				public void run() {
-					Toast.makeText(MaximaOnAndroidActivity.this, "All examples are executed.",
-							Toast.LENGTH_LONG).show();
-				}
-			});
-		}
+		return trailingPrompt;
 	}
 
 	private void showHTML(String url, int titleResId) {
