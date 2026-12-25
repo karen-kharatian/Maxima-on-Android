@@ -116,6 +116,8 @@ public class MaximaOnAndroidActivity extends AppCompatActivity implements
 	private volatile boolean isMaximaReady = false;
 	private volatile boolean isInterruptRequested = false;
 	private volatile CommandExec activeQepcadProcess = null;
+	// JS-escaped copy of the latest Maxima input prompt (e.g. "(%i1) ").
+	private volatile String lastPrompt = "(%i1) ";
 	File internalDir;
 	MaximaVersion mvers = new MaximaVersion(5, 50, 0);
 	private static final int READ_REQUEST_CODE = 42;
@@ -581,6 +583,10 @@ public class MaximaOnAndroidActivity extends AppCompatActivity implements
 			maximaProccess = new CommandExec();
 			try {
 				maximaProccess.execCommand(list, env, internalDir);
+				String startupPrompt = MaximaText.extractTrailingPrompt(maximaProccess.getProcessResult());
+				if (startupPrompt != null) {
+					lastPrompt = startupPrompt.replace("\\", "\\\\").replace("'", "\\'");
+				}
 				isMaximaReady = true;
 				runOnUiThread(new Runnable() {
 					@Override
@@ -898,9 +904,17 @@ public class MaximaOnAndroidActivity extends AppCompatActivity implements
 
 		final String unclosedError = MaximaText.findUnclosedInputError(rawInput);
 		if (unclosedError != null) {
+			final String displayInput = MaximaText.trimTrailingWhitespace(rawInput);
 			webview.loadUrl("javascript:window.UpdateInput('"
-					+ MaximaText.escapeForJsInput(rawInput) + "<br>" + "')");
-			displayMaximaCmdResults(unclosedError + "\n");
+					+ MaximaText.escapeForJsInput(displayInput) + "<br>" + "')");
+			// Echo the current prompt directly so the next command starts on a fresh %iN line
+			// without triggering Maxima-only side effects in displayMaximaCmdResults.
+			webview.loadUrl("javascript:window.UpdateText('"
+					+ unclosedError + "<br>" + lastPrompt + "')");
+			if (fromInputField && editText != null
+					&& editText.getText().toString().equals(rawInput)) {
+				editText.selectAll();
+			}
 			return;
 		}
 		final String cmdstr = MaximaText.terminateCommand(rawInput);
@@ -1097,6 +1111,12 @@ public class MaximaOnAndroidActivity extends AppCompatActivity implements
 
 	private void displayMaximaCmdResults(String resString) {
 		String[] resArray = resString.split("\\$\\$\\$\\$\\$\\$");
+		if (resArray.length > 0 && (resArray.length - 1) % 2 == 0) {
+			String prompt = MaximaText.extractTrailingPrompt(resArray[resArray.length - 1]);
+			if (prompt != null) {
+				lastPrompt = prompt;
+			}
+		}
 		for (int i = 0; i < resArray.length; i++) {
 			if (i % 2 == 0) {
 				/* normal text, as we are outside of $$$$$$...$$$$$$ */

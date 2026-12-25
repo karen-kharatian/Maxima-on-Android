@@ -58,6 +58,24 @@ public class MaximaTextTest {
     }
 
     @Test
+    public void extractTrailingPromptMatchesMaximaPromptsOnly() {
+        assertEquals("(%i1) ", MaximaText.extractTrailingPrompt("(%i1) "));
+        assertEquals("(%i2) ",
+                MaximaText.extractTrailingPrompt("incorrect syntax: ;\n;\n^\n(%i2) "));
+        assertEquals("(%foo12) ", MaximaText.extractTrailingPrompt("done\n(%foo12) "));
+        assertNull(MaximaText.extractTrailingPrompt("(%i2) extra"));
+        assertNull(MaximaText.extractTrailingPrompt("(%i2) \n"));
+        assertNull(MaximaText.extractTrailingPrompt("(note 1) "));
+        assertNull(MaximaText.extractTrailingPrompt("no prompt"));
+    }
+
+    @Test
+    public void trimTrailingWhitespaceRemovesNewlinesAndNbsp() {
+        assertEquals("\"hello", MaximaText.trimTrailingWhitespace("\"hello \r\n\u00A0"));
+        assertEquals("", MaximaText.trimTrailingWhitespace("   \n\t"));
+    }
+
+    @Test
     public void exampleCommandsTakesInputLinesOnly() {
         String example = "(%i1) expand((x+y)^2);\n"
                 + "                          2            2\n"

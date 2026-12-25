@@ -33,6 +33,8 @@ final class MaximaText {
             Pattern.compile("maxima-doc/(?:en/)?([A-Za-z_]+)/maxima\\.html$");
     private static final Pattern MBOX_VERB =
             Pattern.compile("\\\\\\\\mbox\\{\\\\\\\\verb\\|(.)\\|\\}");
+    private static final Pattern TRAILING_PROMPT =
+            Pattern.compile("(?:^|\\n)(\\([^()\\s]+\\d+\\) )\\z");
 
     private MaximaText() {
     }
@@ -51,6 +53,20 @@ final class MaximaText {
             i--;
         }
         return i;
+    }
+
+    /** Removes trailing whitespace (including CR/LF and NBSP). */
+    static String trimTrailingWhitespace(String cmd) {
+        return cmd.substring(0, trimmedEnd(cmd) + 1);
+    }
+
+    /**
+     * Returns Maxima's trailing input prompt (e.g. "(%i2) ") from a plain-text
+     * output chunk, or null if the chunk does not end with one.
+     */
+    static String extractTrailingPrompt(String output) {
+        Matcher m = TRAILING_PROMPT.matcher(output);
+        return m.find() ? m.group(1) : null;
     }
 
     private static boolean isEscaped(String s, int index) {
