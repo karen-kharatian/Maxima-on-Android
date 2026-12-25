@@ -108,7 +108,7 @@ public class MainActivity extends AppCompatActivity implements
 	ImageButton enterB;
 	ProgressBar calcProgressBar;
 	WebView webview;
-	InteractiveProcess maximaProccess;
+	InteractiveProcess maximaProcess;
 	private final ExecutorService maximaExecutor = Executors.newSingleThreadExecutor();
 	private static final int SIGINT = 2;
 	private volatile boolean isComputing = false;
@@ -537,8 +537,8 @@ public class MainActivity extends AppCompatActivity implements
 			qepcad.destroyForcibly();
 		}
 		// A new activity starts its own Maxima; do not leave this one running.
-		if (maximaProccess != null) {
-			maximaProccess.destroyForcibly();
+		if (maximaProcess != null) {
+			maximaProcess.destroyForcibly();
 		}
 		maximaExecutor.shutdownNow();
 		super.onDestroy();
@@ -580,10 +580,10 @@ public class MainActivity extends AppCompatActivity implements
 			env.put("GNUPLOT_JS_DIR", internalDir + "/additions/gnuplot/js");
 			// Remove any stale PID file from a previous session before launching Maxima.
 			new File(internalDir, "maxima.pid").delete();
-			maximaProccess = new InteractiveProcess();
+			maximaProcess = new InteractiveProcess();
 			try {
-				maximaProccess.execCommand(list, env, internalDir);
-				String startupPrompt = MaximaText.extractTrailingPrompt(maximaProccess.getProcessResult());
+				maximaProcess.execCommand(list, env, internalDir);
+				String startupPrompt = MaximaText.extractTrailingPrompt(maximaProcess.getProcessResult());
 				if (startupPrompt != null) {
 					lastPrompt = startupPrompt.replace("\\", "\\\\").replace("'", "\\'");
 				}
@@ -606,7 +606,7 @@ public class MainActivity extends AppCompatActivity implements
 					});
 				}
 			}
-			maximaProccess.clearStringBuilder();
+			maximaProcess.clearStringBuilder();
 		} finally {
 			sem.release();
 		}
@@ -655,7 +655,7 @@ public class MainActivity extends AppCompatActivity implements
 
 	@JavascriptInterface
 	public void reuseOutput(String oNumStr) {
-		if (oNumStr.equals("nolabel") || isComputing || isExiting || maximaProccess == null) {
+		if (oNumStr.equals("nolabel") || isComputing || isExiting || maximaProcess == null) {
 			return;
 		}
 		// Avoid interleaving commands on Maxima stdin/stdout while another operation holds the lock.
@@ -666,9 +666,9 @@ public class MainActivity extends AppCompatActivity implements
 		try {
 			String olabel="$%"+oNumStr;
 			String cmdstr=":lisp ($printf nil \"$$$$$$ R0 ~a $$$$$$\" "+olabel+")";
-			maximaProccess.maximaCmd(cmdstr + "\n");
-			resString = maximaProccess.getProcessResult();
-			maximaProccess.clearStringBuilder();
+			maximaProcess.maximaCmd(cmdstr + "\n");
+			resString = maximaProcess.getProcessResult();
+			maximaProcess.clearStringBuilder();
 		} catch (IOException e) {
 			if (!isExiting) {
 				runOnUiThread(new Runnable() {@Override public void run() { exitMOA(); }});
@@ -980,7 +980,7 @@ public class MainActivity extends AppCompatActivity implements
 		try {
 			sem.acquire();
 			acquired = true;
-			if (isExiting || maximaProccess == null) {
+			if (isExiting || maximaProcess == null) {
 				return;
 			}
 			removeTmpFiles();
@@ -1000,12 +1000,12 @@ public class MainActivity extends AppCompatActivity implements
 						}
 					});
 				}
-				maximaProccess.maximaCmd(cmdstr + "\n");
+				maximaProcess.maximaCmd(cmdstr + "\n");
 				if (isExiting) {
 					return;
 				}
-				String resString = maximaProccess.getProcessResult();
-				maximaProccess.clearStringBuilder();
+				String resString = maximaProcess.getProcessResult();
+				maximaProcess.clearStringBuilder();
 
 				while (isStartQepcadString(resString)) {
 					if (isExiting) {
@@ -1013,11 +1013,11 @@ public class MainActivity extends AppCompatActivity implements
 					}
 					if (isInterruptRequested) {
 						try {
-							maximaProccess.maximaCmd("qepcad aborted\n");
+							maximaProcess.maximaCmd("qepcad aborted\n");
 						} catch (Exception e) {
 						}
-						resString = maximaProccess.getProcessResult();
-						maximaProccess.clearStringBuilder();
+						resString = maximaProcess.getProcessResult();
+						maximaProcess.clearStringBuilder();
 						break;
 					}
 					List<String> list = new ArrayList<String>();
@@ -1034,11 +1034,11 @@ public class MainActivity extends AppCompatActivity implements
 					if (isInterruptRequested) {
 						activeQepcadProcess = null;
 						try {
-							maximaProccess.maximaCmd("qepcad aborted\n");
+							maximaProcess.maximaCmd("qepcad aborted\n");
 						} catch (Exception e) {
 						}
-						resString = maximaProccess.getProcessResult();
-						maximaProccess.clearStringBuilder();
+						resString = maximaProcess.getProcessResult();
+						maximaProcess.clearStringBuilder();
 						break;
 					}
 					try {
@@ -1052,11 +1052,11 @@ public class MainActivity extends AppCompatActivity implements
 					}
 					boolean aborted = isInterruptRequested;
 					try {
-						maximaProccess.maximaCmd(aborted ? "qepcad aborted\n" : "qepcad finished\n");
+						maximaProcess.maximaCmd(aborted ? "qepcad aborted\n" : "qepcad finished\n");
 					} catch (Exception e) {
 					}
-					resString = maximaProccess.getProcessResult();
-					maximaProccess.clearStringBuilder();
+					resString = maximaProcess.getProcessResult();
+					maximaProcess.clearStringBuilder();
 					if (aborted) {
 						break;
 					}
@@ -1244,10 +1244,10 @@ public class MainActivity extends AppCompatActivity implements
 		if (qepcad != null) {
 			qepcad.destroyForcibly();
 		}
-		if (maximaProccess != null) {
+		if (maximaProcess != null) {
 			if (!isComputing && sem.tryAcquire()) {
 				// Maxima is idle: ask it to quit cleanly off the UI thread, then destroy as a fallback.
-				final InteractiveProcess proc = maximaProccess;
+				final InteractiveProcess proc = maximaProcess;
 				new Thread(new Runnable() {
 					@Override
 					public void run() {
@@ -1262,7 +1262,7 @@ public class MainActivity extends AppCompatActivity implements
 				}).start();
 			} else {
 				// Kill an active or starting Maxima process immediately so Quit never blocks the UI.
-				maximaProccess.destroyForcibly();
+				maximaProcess.destroyForcibly();
 			}
 		}
 		maximaExecutor.shutdownNow();
