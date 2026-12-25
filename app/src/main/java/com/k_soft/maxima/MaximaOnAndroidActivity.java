@@ -910,7 +910,7 @@ public class MaximaOnAndroidActivity extends AppCompatActivity implements
 			// Echo the current prompt directly so the next command starts on a fresh %iN line
 			// without triggering Maxima-only side effects in displayMaximaCmdResults.
 			webview.loadUrl("javascript:window.UpdateText('"
-					+ unclosedError + "<br>" + lastPrompt + "')");
+					+ unclosedError + "<br><br>" + lastPrompt + "')");
 			if (fromInputField && editText != null
 					&& editText.getText().toString().equals(rawInput)) {
 				editText.selectAll();

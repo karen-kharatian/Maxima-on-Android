@@ -416,6 +416,9 @@
   (let ((old-throw-macsyma-top (symbol-function 'maxima::throw-macsyma-top)))
     (defun maxima::throw-macsyma-top ()
       (setq maxima::*need-prompt* t)
+      ;; Leave a blank line after syntax errors before the next prompt.
+      (format t "~&~%")
+      (force-output)
       (funcall old-throw-macsyma-top))))
 
 (when (fboundp 'maxima::dbm-read)
@@ -470,7 +473,8 @@
             (setq *moa-interrupted* t)
             (setq completed t)
             (moa-reset-after-abort)
-            (format t "~&(%o~D) ~A~%" maxima::$linenum *moa-interrupted-text*)
+            ;; Leave a blank line before the next prompt.
+            (format t "~&(%o~D) ~A~%~%" maxima::$linenum *moa-interrupted-text*)
             (force-output)
             *moa-interrupted-text*)
         (unless completed
