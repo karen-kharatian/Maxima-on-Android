@@ -28,7 +28,6 @@ import java.io.IOException;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.SharedPreferences.Editor;
-import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Parcel;
@@ -71,13 +70,6 @@ public class ManualActivity extends AppCompatActivity implements OnTouchListener
 			public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
 				// Open external links in the default browser instead of inside the manual WebView.
 				return HTMLActivity.openIfExternal(view.getContext(), request.getUrl());
-			}
-
-			@SuppressWarnings("deprecation")
-			@Override
-			public boolean shouldOverrideUrlLoading(WebView view, String url) {
-				// Fallback for API 23 where the WebResourceRequest overload is not called.
-				return HTMLActivity.openIfExternal(view.getContext(), url != null ? Uri.parse(url) : null);
 			}
 
 			@Override

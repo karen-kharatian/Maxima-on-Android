@@ -169,13 +169,6 @@ public class MaximaOnAndroidActivity extends AppCompatActivity implements
 				return HTMLActivity.openIfExternal(view.getContext(), request.getUrl());
 			}
 
-			@SuppressWarnings("deprecation")
-			@Override
-			public boolean shouldOverrideUrlLoading(WebView view, String url) {
-				// Fallback for API 23 where the WebResourceRequest overload is not called.
-				return HTMLActivity.openIfExternal(view.getContext(), url != null ? Uri.parse(url) : null);
-			}
-
 			@Override
 			public void onScaleChanged(WebView view, float oldScale, float newScale) {
 				super.onScaleChanged(view, oldScale, newScale);

@@ -173,13 +173,6 @@ public class HTMLActivity extends AppCompatActivity {
 				return openIfExternal(view.getContext(), request.getUrl());
 			}
 
-			@SuppressWarnings("deprecation")
-			@Override
-			public boolean shouldOverrideUrlLoading(WebView view, String url) {
-				// Fallback for API 23 where the WebResourceRequest overload is not called.
-				return openIfExternal(view.getContext(), url != null ? Uri.parse(url) : null);
-			}
-
 			@Override
 			public void doUpdateVisitedHistory(WebView view, String url, boolean isReload) {
 				backInPage.setEnabled(view.canGoBack());
