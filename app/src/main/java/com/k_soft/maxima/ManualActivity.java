@@ -59,7 +59,7 @@ public class ManualActivity extends AppCompatActivity implements OnTouchListener
 		backToMaxima.putExtra("sender", SENDER);
 		setResult(RESULT_OK, backToMaxima);
 		setContentView(R.layout.activity_local_page);
-		webview = (WebView) findViewById(R.id.webViewInHTMLActivity);
+		webview = (WebView) findViewById(R.id.pageWebView);
 		webview.getSettings().setJavaScriptEnabled(true);
 		webview.getSettings().setBuiltInZoomControls(true);
 		webview.getSettings().setDisplayZoomControls(false);

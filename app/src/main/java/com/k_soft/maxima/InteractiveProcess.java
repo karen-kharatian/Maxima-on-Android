@@ -31,7 +31,7 @@ import java.io.IOException;
 import java.io.OutputStream;
 import android.os.Build;
 
-public class MaximaProcess {
+public class InteractiveProcess {
 	StringBuilder sb = new StringBuilder(); // output buffer
 	ProcessBuilder builder = null;
 	Process process;

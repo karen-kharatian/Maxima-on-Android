@@ -6,7 +6,7 @@
     android:isScrollContainer="true">
 
     <WebView
-        android:id="@+id/webViewInHTMLActivity"
+        android:id="@+id/pageWebView"
         android:layout_width="match_parent"
         android:layout_height="match_parent" />
 

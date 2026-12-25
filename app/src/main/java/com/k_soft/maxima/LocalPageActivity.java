@@ -136,7 +136,7 @@ public class LocalPageActivity extends AppCompatActivity {
 		final boolean isDark = ThemeHelper.isDarkMode(this);
 		final boolean isAbout = url != null && url.endsWith("/about.html");
 		final boolean isGraph = url != null && url.endsWith("/maxout.html");
-		webview = (WebView) findViewById(R.id.webViewInHTMLActivity);
+		webview = (WebView) findViewById(R.id.pageWebView);
 		if (isDark && (isAbout || isGraph)) {
 			// Match the dark theme background before the page finishes loading to avoid a white flash.
 			webview.setBackgroundColor(Color.parseColor("#1E1E1E"));

@@ -108,14 +108,14 @@ public class MainActivity extends AppCompatActivity implements
 	ImageButton enterB;
 	ProgressBar calcProgressBar;
 	WebView webview;
-	MaximaProcess maximaProccess;
+	InteractiveProcess maximaProccess;
 	private final ExecutorService maximaExecutor = Executors.newSingleThreadExecutor();
 	private static final int SIGINT = 2;
 	private volatile boolean isComputing = false;
 	private volatile boolean isExiting = false;
 	private volatile boolean isMaximaReady = false;
 	private volatile boolean isInterruptRequested = false;
-	private volatile MaximaProcess activeQepcadProcess = null;
+	private volatile InteractiveProcess activeQepcadProcess = null;
 	// JS-escaped copy of the latest Maxima input prompt (e.g. "(%i1) ").
 	private volatile String lastPrompt = "(%i1) ";
 	File internalDir;
@@ -532,7 +532,7 @@ public class MainActivity extends AppCompatActivity implements
 		isExiting = true;
 		PreferenceManager.getDefaultSharedPreferences(this)
 				.unregisterOnSharedPreferenceChangeListener(settingsListener);
-		MaximaProcess qepcad = activeQepcadProcess;
+		InteractiveProcess qepcad = activeQepcadProcess;
 		if (qepcad != null) {
 			qepcad.destroyForcibly();
 		}
@@ -580,7 +580,7 @@ public class MainActivity extends AppCompatActivity implements
 			env.put("GNUPLOT_JS_DIR", internalDir + "/additions/gnuplot/js");
 			// Remove any stale PID file from a previous session before launching Maxima.
 			new File(internalDir, "maxima.pid").delete();
-			maximaProccess = new MaximaProcess();
+			maximaProccess = new InteractiveProcess();
 			try {
 				maximaProccess.execCommand(list, env, internalDir);
 				String startupPrompt = MaximaText.extractTrailingPrompt(maximaProccess.getProcessResult());
@@ -953,7 +953,7 @@ public class MainActivity extends AppCompatActivity implements
 		if (!isComputing || isExiting || isInterruptRequested) {
 			return;
 		}
-		MaximaProcess qepcad = activeQepcadProcess;
+		InteractiveProcess qepcad = activeQepcadProcess;
 		if (qepcad != null) {
 			isInterruptRequested = true;
 			invalidateOptionsMenu();
@@ -1029,7 +1029,7 @@ public class MainActivity extends AppCompatActivity implements
 					list.add(internalDir + "/qepcad_input.txt");
 					list.add(internalDir + "/qepcad_output.txt");
 					list.add(internalDir + "/additions/qepcad");
-					MaximaProcess qepcadcom = new MaximaProcess();
+					InteractiveProcess qepcadcom = new InteractiveProcess();
 					activeQepcadProcess = qepcadcom;
 					if (isInterruptRequested) {
 						activeQepcadProcess = null;
@@ -1240,14 +1240,14 @@ public class MainActivity extends AppCompatActivity implements
 			return;
 		}
 		isExiting = true;
-		MaximaProcess qepcad = activeQepcadProcess;
+		InteractiveProcess qepcad = activeQepcadProcess;
 		if (qepcad != null) {
 			qepcad.destroyForcibly();
 		}
 		if (maximaProccess != null) {
 			if (!isComputing && sem.tryAcquire()) {
 				// Maxima is idle: ask it to quit cleanly off the UI thread, then destroy as a fallback.
-				final MaximaProcess proc = maximaProccess;
+				final InteractiveProcess proc = maximaProccess;
 				new Thread(new Runnable() {
 					@Override
 					public void run() {
