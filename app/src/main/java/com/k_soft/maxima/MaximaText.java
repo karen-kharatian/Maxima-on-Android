@@ -37,26 +37,98 @@ final class MaximaText {
     private MaximaText() {
     }
 
+    private static boolean isTrailingWhitespace(char c) {
+        return Character.isWhitespace(c)
+                || c == '\u00A0'
+                || c == '\u2007'
+                || c == '\u202F'
+                || c == '\u200B';
+    }
+
+    private static int trimmedEnd(String s) {
+        int i = s.length() - 1;
+        while (i >= 0 && isTrailingWhitespace(s.charAt(i))) {
+            i--;
+        }
+        return i;
+    }
+
+    private static boolean isEscaped(String s, int index) {
+        int backslashes = 0;
+        for (int i = index - 1; i >= 0 && s.charAt(i) == '\\'; i--) {
+            backslashes++;
+        }
+        return (backslashes % 2) == 1;
+    }
+
     /**
-     * Terminates a command with ';' unless its last non-blank character is
-     * already ';' or '$'. Trailing blanks are removed.
+     * Terminates a command with ';' unless its last non-whitespace character is
+     * an unescaped ';' or '$'. Trailing whitespace (including CR/LF and NBSP)
+     * is removed. Returns "" for empty or whitespace-only input.
      */
     static String terminateCommand(String cmd) {
-        int i = cmd.length() - 1;
-        char c = ';';
-        while (i >= 0) {
-            c = cmd.charAt(i);
-            if (c == ' ' || c == '\t') {
-                i--;
-            } else {
-                break;
-            }
+        int i = trimmedEnd(cmd);
+        if (i < 0) {
+            return "";
         }
-        if (c == ';' || c == '$') {
+        char c = cmd.charAt(i);
+        if ((c == ';' || c == '$') && !isEscaped(cmd, i)) {
             return cmd.substring(0, i + 1);
         } else {
             return cmd.substring(0, i + 1) + ';';
         }
+    }
+
+    /**
+     * Detects lexically incomplete input that would make Maxima's parser block
+     * forever waiting for more characters on an interactive pipe (an unclosed
+     * string, an unclosed nested block comment, or a trailing unescaped
+     * backslash). Returns an error message to show, or null if input is safe.
+     */
+    static String findUnclosedInputError(String cmd) {
+        int end = trimmedEnd(cmd) + 1;
+        boolean inString = false;
+        int commentDepth = 0;
+        for (int i = 0; i < end; i++) {
+            char c = cmd.charAt(i);
+            if (commentDepth > 0) {
+                if (c == '/' && i + 1 < end && cmd.charAt(i + 1) == '*') {
+                    commentDepth++;
+                    i++;
+                } else if (c == '*' && i + 1 < end && cmd.charAt(i + 1) == '/') {
+                    commentDepth--;
+                    i++;
+                }
+            } else if (inString) {
+                if (c == '\\') {
+                    if (i + 1 >= end) {
+                        return "incorrect syntax: unclosed string.";
+                    }
+                    i++;
+                } else if (c == '"') {
+                    inString = false;
+                }
+            } else {
+                if (c == '\\') {
+                    if (i + 1 >= end) {
+                        return "incorrect syntax: trailing backslash.";
+                    }
+                    i++;
+                } else if (c == '"') {
+                    inString = true;
+                } else if (c == '/' && i + 1 < end && cmd.charAt(i + 1) == '*') {
+                    commentDepth = 1;
+                    i++;
+                }
+            }
+        }
+        if (inString) {
+            return "incorrect syntax: unclosed string.";
+        }
+        if (commentDepth > 0) {
+            return "incorrect syntax: unclosed comment.";
+        }
+        return null;
     }
 
     /**
@@ -89,6 +161,21 @@ final class MaximaText {
     /** Escapes single quotes for a JavaScript string literal in single quotes. */
     static String escapeQuotes(String text) {
         return text.replace("'", "\\'");
+    }
+
+    /**
+     * Escapes user command text for a single-quoted JavaScript literal passed
+     * to window.UpdateInput(...), converting line breaks to <br>.
+     */
+    static String escapeForJsInput(String text) {
+        return text
+                .replace("\\", "\\\\")
+                .replace("'", "\\'")
+                .replace("\r\n", "<br>")
+                .replace("\r", "<br>")
+                .replace("\n", "<br>")
+                .replace("\u2028", "\\u2028")
+                .replace("\u2029", "\\u2029");
     }
 
     /** Replaces every occurrence of pattern (literally). */

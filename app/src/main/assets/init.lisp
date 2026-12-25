@@ -34,6 +34,12 @@
 (ensure-directories-exist *moa-files-dir*)
 
 (defun maxima::getpid () (si::getpid))
+;;; Record Maxima's PID so the app can send SIGINT for soft interrupts.
+(with-open-file (pid-out (moa-file "maxima.pid")
+                         :direction :output
+                         :if-exists :supersede
+                         :if-does-not-exist :create)
+  (format pid-out "~D~%" (si::getpid)))
 (defun maxima-getenv (a)
     (cond ((string-equal a "MAXIMA_PREFIX") *maxima-dir*)
           ((string-equal a "MAXIMA_TEMPDIR") *moa-files-dir*)
@@ -299,7 +305,10 @@
       ;; perform qepcad
       (progn
         (format t "start qepcad~A" *prompt-suffix*)
-        (read-line))
+        (force-output)
+        (let ((reply (read-line)))
+          (when (string= (string-trim '(#\Space #\Tab #\Return) reply) "qepcad aborted")
+            (throw 'moa-interrupt t))))
       (ext:run-program "/system/bin/sh"
                        (list "-c" (format nil "~{~a~^ ~}" args))
                        :output *standard-output*))))
@@ -352,16 +361,80 @@
 ($set_plot_option `((mlist) $gnuplot_out_file ,(moa-file "maxout.html")))
 (setq $draw_graph_terminal '$canvas)
   
+;;; Soft interrupt (SIGINT) support: keep ECL out of the interactive debugger
+;;; (which would stall the app waiting for 0x04), preserve partial stdout,
+;;; report the interruption as plain text, and return to the next prompt.
+(defvar *moa-evaluating* nil)
+(defvar *moa-interrupted* nil)
+(defvar *moa-interrupted-text* "Computation interrupted.")
+#+threads
+(defvar *moa-main-process* mp:*current-process*)
+
+(defun moa-raise-interrupt ()
+  (when *moa-evaluating*
+    (throw 'moa-interrupt t))
+  nil)
+
+#+ecl
+(when (fboundp 'ext:catch-signal)
+  (ext:catch-signal ext:+sigint+ t))
+
+#+ecl
+(when (fboundp 'si::terminal-interrupt)
+  (setf (symbol-function 'si::terminal-interrupt)
+        (lambda (&rest args)
+          (declare (ignore args))
+          ;; On threaded ECL, SIGINT invokes si::terminal-interrupt in a
+          ;; separate signal thread, so forward the throw to the Maxima thread.
+          #+threads
+          (mp:without-interrupts
+            (when *moa-main-process*
+              (mp:interrupt-process *moa-main-process* #'moa-raise-interrupt)))
+          #-threads
+          (moa-raise-interrupt)
+          nil)))
+
+;; Wrap meval* (in suprv1.lisp) instead of toplevel-macsyma-eval (same file
+;; as continue in macsys.lisp) so ECL cannot bypass the wrapper via a direct call.
+(let ((old-eval (symbol-function 'maxima::meval*)))
+  (declare (special maxima::$linenum))
+  (defun maxima::meval* (form)
+    (when *moa-evaluating*
+      (return-from maxima::meval* (funcall old-eval form)))
+    (setq *moa-interrupted* nil)
+    #+threads
+    (setq *moa-main-process* mp:*current-process*)
+    (let ((*moa-evaluating* t))
+      (catch 'moa-interrupt
+        #+ecl
+        (handler-case
+            (return-from maxima::meval*
+              (funcall old-eval form))
+          (ext:interactive-interrupt ()
+            nil))
+        #-ecl
+        (return-from maxima::meval*
+          (funcall old-eval form)))
+      (setq *moa-interrupted* t)
+      (format t "~&(%o~D) ~A~%" maxima::$linenum *moa-interrupted-text*)
+      (force-output)
+      *moa-interrupted-text*)))
+
 ;;; displa support
 ($load '$stringproc)
 (setq $display2d '$imaxima)
 (let ((old-displa (symbol-function 'maxima::displa)))
   (declare (special maxima::$display2d))
   (defun maxima::displa (form) 
+    (when (and *moa-interrupted*
+               (consp form)
+               (equal (car form) '(mlabel)))
+      (setq *moa-interrupted* nil)
+      (return-from maxima::displa nil))
     (if (eql maxima::$display2d 'maxima::$imaxima)
 	(if (and (equal (car form) '(mlabel)) (not (null (second form))))
-	    (format t "$$$$$$ RO1 ~A ~A $$$$$$" (second form) (maxima::$tex1 (third form)))
-	   (format t "$$$$$$ RO2 ~A $$$$$$" (maxima::$tex1 form)))
+	    (write-string (format nil "$$$$$$ RO1 ~A ~A $$$$$$" (second form) (maxima::$tex1 (third form))))
+	   (write-string (format nil "$$$$$$ RO2 ~A $$$$$$" (maxima::$tex1 form))))
       (funcall old-displa form))))
 
 ;;; Patch draw after loading:

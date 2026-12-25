@@ -72,7 +72,9 @@ import androidx.core.content.ContextCompat;
 import androidx.core.view.ViewCompat;
 import androidx.core.widget.ImageViewCompat;
 import androidx.core.content.pm.PackageInfoCompat;
+import java.io.BufferedReader;
 import java.io.File;
+import java.io.FileReader;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -108,8 +110,11 @@ public class MaximaOnAndroidActivity extends AppCompatActivity implements
 	WebView webview;
 	CommandExec maximaProccess;
 	private final ExecutorService maximaExecutor = Executors.newSingleThreadExecutor();
+	private static final int SIGINT = 2;
 	private volatile boolean isComputing = false;
 	private volatile boolean isExiting = false;
+	private volatile boolean isMaximaReady = false;
+	private volatile boolean isInterruptRequested = false;
 	private volatile CommandExec activeQepcadProcess = null;
 	File internalDir;
 	MaximaVersion mvers = new MaximaVersion(5, 50, 0);
@@ -500,6 +505,9 @@ public class MaximaOnAndroidActivity extends AppCompatActivity implements
 	/** Updates UI state while a Maxima computation is running in the background. */
 	private void setComputing(boolean computing) {
 		isComputing = computing;
+		if (!computing) {
+			isInterruptRequested = false;
+		}
 		if (enterB != null) {
 			enterB.setEnabled(!computing);
 		}
@@ -568,9 +576,20 @@ public class MaximaOnAndroidActivity extends AppCompatActivity implements
 			env.put("MAXIMA_USERDIR", internalDir + "/maxima-userdir");
 			env.put("MOA_GNUPLOT", NativeBinaries.path(this, NativeBinaries.GNUPLOT));
 			env.put("GNUPLOT_JS_DIR", internalDir + "/additions/gnuplot/js");
+			// Remove any stale PID file from a previous session before launching Maxima.
+			new File(internalDir, "maxima.pid").delete();
 			maximaProccess = new CommandExec();
 			try {
 				maximaProccess.execCommand(list, env, internalDir);
+				isMaximaReady = true;
+				runOnUiThread(new Runnable() {
+					@Override
+					public void run() {
+						if (!isExiting) {
+							invalidateOptionsMenu();
+						}
+					}
+				});
 			} catch (Exception e) {
 				if (!isExiting) {
 					runOnUiThread(new Runnable() {
@@ -854,6 +873,18 @@ public class MaximaOnAndroidActivity extends AppCompatActivity implements
 			return true;
 		}
 
+		submitCommand(rawInput, true);
+		return true;
+	}
+
+	/**
+	 * Sends a command to Maxima and echoes it as %iN in the console.
+	 * When {@code fromInputField} is false, the input field is left untouched.
+	 */
+	private void submitCommand(final String rawInput, final boolean fromInputField) {
+		if (isComputing || isExiting || (!fromInputField && !isMaximaReady)) {
+			return;
+		}
 		if (!inited) {
 			SharedPreferences settings = PreferenceManager
 					.getDefaultSharedPreferences(MaximaOnAndroidActivity.this);
@@ -866,6 +897,7 @@ public class MaximaOnAndroidActivity extends AppCompatActivity implements
 		}
 
 		final String cmdstr = MaximaText.terminateCommand(rawInput);
+		isInterruptRequested = false;
 		setComputing(true);
 		webview.loadUrl("javascript:window.UpdateInput('"
 				+ MaximaText.escapeQuotes(cmdstr) + "<br>" + "')");
@@ -873,10 +905,45 @@ public class MaximaOnAndroidActivity extends AppCompatActivity implements
 		maximaExecutor.execute(new Runnable() {
 			@Override
 			public void run() {
-				executeMaximaCommand(cmdstr, rawInput);
+				executeMaximaCommand(cmdstr, fromInputField ? rawInput : null);
 			}
 		});
-		return true;
+	}
+
+	/** Reads the PID written by init.lisp; returns -1 if unavailable. */
+	private int readMaximaPid() {
+		File pidFile = new File(internalDir, "maxima.pid");
+		try (BufferedReader reader = new BufferedReader(new FileReader(pidFile))) {
+			String line = reader.readLine();
+			if (line != null) {
+				return Integer.parseInt(line.trim());
+			}
+		} catch (IOException | NumberFormatException e) {
+			Log.w("MoA", "Could not read Maxima PID from " + pidFile, e);
+		}
+		return -1;
+	}
+
+	/** Softly interrupts the running Maxima computation (or aborts QEPCAD). */
+	private void interruptComputation() {
+		if (!isComputing || isExiting || isInterruptRequested) {
+			return;
+		}
+		CommandExec qepcad = activeQepcadProcess;
+		if (qepcad != null) {
+			isInterruptRequested = true;
+			invalidateOptionsMenu();
+			qepcad.destroyForcibly();
+			return;
+		}
+		int pid = readMaximaPid();
+		if (pid <= 0) {
+			Log.w("MoA", "Cannot send SIGINT: Maxima PID unavailable");
+			return;
+		}
+		isInterruptRequested = true;
+		invalidateOptionsMenu();
+		android.os.Process.sendSignal(pid, SIGINT);
 	}
 
 	/** Runs a Maxima command off the UI thread so the interface stays responsive. */
@@ -900,6 +967,15 @@ public class MaximaOnAndroidActivity extends AppCompatActivity implements
 				if (isExiting) {
 					return;
 				}
+				if (isInterruptRequested) {
+					try {
+						maximaProccess.maximaCmd("qepcad aborted\n");
+					} catch (Exception e) {
+					}
+					resString = maximaProccess.getProcessResult();
+					maximaProccess.clearStringBuilder();
+					break;
+				}
 				List<String> list = new ArrayList<String>();
 				// qepcad reads its help file from $qe/bin and talks to maxima via files.
 				list.add("/system/bin/sh");
@@ -911,6 +987,16 @@ public class MaximaOnAndroidActivity extends AppCompatActivity implements
 				list.add(internalDir + "/additions/qepcad");
 				CommandExec qepcadcom = new CommandExec();
 				activeQepcadProcess = qepcadcom;
+				if (isInterruptRequested) {
+					activeQepcadProcess = null;
+					try {
+						maximaProccess.maximaCmd("qepcad aborted\n");
+					} catch (Exception e) {
+					}
+					resString = maximaProccess.getProcessResult();
+					maximaProccess.clearStringBuilder();
+					break;
+				}
 				try {
 					qepcadcom.execCommand(list);
 				} catch (Exception e) {
@@ -920,18 +1006,22 @@ public class MaximaOnAndroidActivity extends AppCompatActivity implements
 				if (isExiting) {
 					return;
 				}
+				boolean aborted = isInterruptRequested;
 				try {
-					maximaProccess.maximaCmd("qepcad finished\n");
+					maximaProccess.maximaCmd(aborted ? "qepcad aborted\n" : "qepcad finished\n");
 				} catch (Exception e) {
 				}
 				resString = maximaProccess.getProcessResult();
 				maximaProccess.clearStringBuilder();
+				if (aborted) {
+					break;
+				}
 			}
 			if (isExiting) {
 				return;
 			}
 			// Maxima runs gnuplot itself; a plot command leaves maxout.html.
-			if (new File(internalDir, "maxout.html").exists()) {
+			if (!isInterruptRequested && new File(internalDir, "maxout.html").exists()) {
 				runOnUiThread(new Runnable() {
 					@Override
 					public void run() {
@@ -971,8 +1061,9 @@ public class MaximaOnAndroidActivity extends AppCompatActivity implements
 				public void run() {
 					if (!isExiting) {
 						setComputing(false);
-						// Select all only if the user has not edited the input while waiting.
-						if (editText != null && editText.getText().toString().equals(rawInput)) {
+						// Select all only for commands typed in the input field that have not been edited since.
+						if (rawInput != null && editText != null
+								&& editText.getText().toString().equals(rawInput)) {
 							editText.selectAll();
 						}
 					}
@@ -1181,13 +1272,32 @@ public class MaximaOnAndroidActivity extends AppCompatActivity implements
 				item.setEnabled(idle);
 			}
 		}
+		MenuItem actionItem = menu.findItem(R.id.action_reset_or_stop);
+		if (actionItem != null) {
+			if (isComputing) {
+				actionItem.setIcon(R.drawable.ic_interrupt);
+				actionItem.setTitle(R.string.menu_interrupt);
+				actionItem.setEnabled(!isInterruptRequested);
+			} else {
+				actionItem.setIcon(R.drawable.ic_reset);
+				actionItem.setTitle(R.string.menu_reset_session);
+				actionItem.setEnabled(isMaximaReady && !isExiting);
+			}
+		}
 		return super.onPrepareOptionsMenu(menu);
 	}
 
 	@Override
 	public boolean onOptionsItemSelected(MenuItem item) {
 		int itemId = item.getItemId();
-		if (itemId == R.id.about) {
+		if (itemId == R.id.action_reset_or_stop) {
+			if (isComputing) {
+				interruptComputation();
+			} else {
+				submitCommand("kill(all);", false);
+			}
+			return true;
+		} else if (itemId == R.id.about) {
 			showHTML("file:///android_asset/about.html", R.string.menu_about);
 			return true;
 		} else if (itemId == R.id.preference) {

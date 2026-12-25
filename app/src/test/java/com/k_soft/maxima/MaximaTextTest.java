@@ -18,6 +18,43 @@ public class MaximaTextTest {
     public void terminateCommandKeepsExistingTerminator() {
         assertEquals("a:1$", MaximaText.terminateCommand("a:1$"));
         assertEquals("f(x);", MaximaText.terminateCommand("f(x);   "));
+        assertEquals("42;", MaximaText.terminateCommand("42\n"));
+        assertEquals("42;", MaximaText.terminateCommand("42;\n"));
+        assertEquals("42$", MaximaText.terminateCommand("42$\n"));
+        assertEquals("42;", MaximaText.terminateCommand("42\r\n"));
+        assertEquals("42;", MaximaText.terminateCommand("42;\u00A0"));
+        assertEquals("", MaximaText.terminateCommand("   \n\t"));
+        assertEquals("42\\;;", MaximaText.terminateCommand("42\\;"));
+        assertEquals("42\\\\;", MaximaText.terminateCommand("42\\\\;"));
+    }
+
+    @Test
+    public void findUnclosedInputErrorDetectsBlockingInputs() {
+        assertNull(MaximaText.findUnclosedInputError("42$;"));
+        assertNull(MaximaText.findUnclosedInputError("print(\"a\\\"b\");"));
+        assertNull(MaximaText.findUnclosedInputError("print(\"a\\\\\");"));
+        assertNull(MaximaText.findUnclosedInputError("/* /* nested */ ok */ 42;"));
+        assertNull(MaximaText.findUnclosedInputError("/* quote \" ignored */ 42;"));
+        assertNull(MaximaText.findUnclosedInputError("\"/* not comment\";"));
+        assertNull(MaximaText.findUnclosedInputError("42\\\\"));
+        assertEquals("incorrect syntax: unclosed string.",
+                MaximaText.findUnclosedInputError("\"hello"));
+        assertEquals("incorrect syntax: unclosed string.",
+                MaximaText.findUnclosedInputError("\"hello\\"));
+        assertEquals("incorrect syntax: unclosed comment.",
+                MaximaText.findUnclosedInputError("/* hello"));
+        assertEquals("incorrect syntax: unclosed comment.",
+                MaximaText.findUnclosedInputError("/* /* nested */"));
+        assertEquals("incorrect syntax: unclosed comment.",
+                MaximaText.findUnclosedInputError("/*/*/"));
+        assertEquals("incorrect syntax: trailing backslash.",
+                MaximaText.findUnclosedInputError("42\\   \n"));
+    }
+
+    @Test
+    public void escapeForJsInputEscapesBackslashesQuotesAndNewlines() {
+        assertEquals("a\\\\b<br>\\'c\\'<br>d",
+                MaximaText.escapeForJsInput("a\\b\n'c'\r\nd"));
     }
 
     @Test
