@@ -396,6 +396,53 @@
 
 ;; Wrap meval* (in suprv1.lisp) instead of toplevel-macsyma-eval (same file
 ;; as continue in macsys.lisp) so ECL cannot bypass the wrapper via a direct call.
+;;; Keep *need-prompt* consistent across parse errors, runtime aborts,
+;;; interrupts, and line-consuming :/? commands so dbm-read never suppresses
+;;; the prompt suffix (0x04) and deadlocks the Android frontend.
+(defun moa-drain-pending-line ()
+  (when (and (streamp *standard-input*)
+             (input-stream-p *standard-input*))
+    (loop for ch = (read-char-no-hang *standard-input* nil nil)
+          while ch
+          until (or (eql ch #\newline) (eql ch #\return)))))
+
+(defun moa-reset-after-abort ()
+  (when (and (boundp 'maxima::*need-prompt*)
+             (not maxima::*need-prompt*))
+    (moa-drain-pending-line))
+  (setq maxima::*need-prompt* t))
+
+(when (fboundp 'maxima::throw-macsyma-top)
+  (let ((old-throw-macsyma-top (symbol-function 'maxima::throw-macsyma-top)))
+    (defun maxima::throw-macsyma-top ()
+      (setq maxima::*need-prompt* t)
+      (funcall old-throw-macsyma-top))))
+
+(when (fboundp 'maxima::dbm-read)
+  (let ((old-dbm-read (symbol-function 'maxima::dbm-read)))
+    (defun maxima::dbm-read (&rest args)
+      (let ((completed nil)
+            (stream (if args (first args) *standard-input*)))
+        (unwind-protect
+            (let ((res (apply old-dbm-read args)))
+              (setq completed t)
+              ;; : and ? commands (and ?symbol via concatenated stream) do not
+              ;; always update *need-prompt* in Maxima's dbm-read.
+              (when (and (eq stream *standard-input*)
+                         (boundp 'maxima::*need-prompt*)
+                         (not maxima::*need-prompt*))
+                (let ((next (read-char-no-hang stream nil :eof)))
+                  (cond ((or (null next)
+                             (eq next :eof)
+                             (eql next #\newline)
+                             (eql next #\return))
+                         (setq maxima::*need-prompt* t))
+                        (t
+                         (unread-char next stream)))))
+              res)
+          (unless completed
+            (setq maxima::*need-prompt* t)))))))
+
 (let ((old-eval (symbol-function 'maxima::meval*)))
   (declare (special maxima::$linenum))
   (defun maxima::meval* (form)
@@ -404,21 +451,30 @@
     (setq *moa-interrupted* nil)
     #+threads
     (setq *moa-main-process* mp:*current-process*)
-    (let ((*moa-evaluating* t))
-      (catch 'moa-interrupt
-        #+ecl
-        (handler-case
-            (return-from maxima::meval*
-              (funcall old-eval form))
-          (ext:interactive-interrupt ()
-            nil))
-        #-ecl
-        (return-from maxima::meval*
-          (funcall old-eval form)))
-      (setq *moa-interrupted* t)
-      (format t "~&(%o~D) ~A~%" maxima::$linenum *moa-interrupted-text*)
-      (force-output)
-      *moa-interrupted-text*)))
+    (let ((*moa-evaluating* t)
+          (completed nil))
+      (unwind-protect
+          (progn
+            (catch 'moa-interrupt
+              #+ecl
+              (handler-case
+                  (let ((result (funcall old-eval form)))
+                    (setq completed t)
+                    (return-from maxima::meval* result))
+                (ext:interactive-interrupt ()
+                  nil))
+              #-ecl
+              (let ((result (funcall old-eval form)))
+                (setq completed t)
+                (return-from maxima::meval* result)))
+            (setq *moa-interrupted* t)
+            (setq completed t)
+            (moa-reset-after-abort)
+            (format t "~&(%o~D) ~A~%" maxima::$linenum *moa-interrupted-text*)
+            (force-output)
+            *moa-interrupted-text*)
+        (unless completed
+          (moa-reset-after-abort))))))
 
 ;;; displa support
 ($load '$stringproc)

@@ -896,11 +896,21 @@ public class MaximaOnAndroidActivity extends AppCompatActivity implements
 			inited = true;
 		}
 
+		final String unclosedError = MaximaText.findUnclosedInputError(rawInput);
+		if (unclosedError != null) {
+			webview.loadUrl("javascript:window.UpdateInput('"
+					+ MaximaText.escapeForJsInput(rawInput) + "<br>" + "')");
+			displayMaximaCmdResults(unclosedError + "\n");
+			return;
+		}
 		final String cmdstr = MaximaText.terminateCommand(rawInput);
+		if (cmdstr.isEmpty()) {
+			return;
+		}
 		isInterruptRequested = false;
 		setComputing(true);
 		webview.loadUrl("javascript:window.UpdateInput('"
-				+ MaximaText.escapeQuotes(cmdstr) + "<br>" + "')");
+				+ MaximaText.escapeForJsInput(cmdstr) + "<br>" + "')");
 
 		maximaExecutor.execute(new Runnable() {
 			@Override
