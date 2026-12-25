@@ -41,7 +41,7 @@ This fork is licensed under GPLv3 or later.
 
 **Maxima on Android** (MoA) brings the [Maxima](https://maxima.sourceforge.io/) computer algebra system to Android devices. The app runs Maxima, Gnuplot and QEPCAD B as native programs for `arm64-v8a` and `x86_64`, and displays the Maxima manual and MathJax-rendered output in web views.
 
-<img src="https://img.itch.zone/aW1hZ2UvNTU1NDEzNC8zMzUzNDUwNy5wbmc=/794x1000/QpPz2w.png" width="20%" /><img src="https://img.itch.zone/aW1hZ2UvNTU1NDEzNC8zMzUzNDU5OC5wbmc=/794x1000/H61ldt.png" width="20%" /><img src="https://img.itch.zone/aW1hZ2UvNTU1NDEzNC8zMzUzNDU5Ni5wbmc=/794x1000/BJM35G.png" width="20%" /><img src="https://img.itch.zone/aW1hZ2UvNTU1NDEzNC8zMzUzNDU5Ny5wbmc=/794x1000/CVa8ik.png" width="20%" /><img src="https://img.itch.zone/aW1hZ2UvNTU1NDEzNC8zMzUzNDU5OS5wbmc=/794x1000/LfuaYV.png" width="20%" />
+<img src="https://img.itch.zone/aW1hZ2UvNTU1NDEzNC8zNDgxNjk4MS5wbmc=/original/yeZRhe.png" width="20%" /><img src="https://img.itch.zone/aW1hZ2UvNTU1NDEzNC8zNDgxNjk4Mi5wbmc=/original/SnhLUe.png" width="20%" /><img src="https://img.itch.zone/aW1hZ2UvNTU1NDEzNC8zMzUzNDU5Ni5wbmc=/794x1000/BJM35G.png" width="20%" /><img src="https://img.itch.zone/aW1hZ2UvNTU1NDEzNC8zMzUzNDU5Ny5wbmc=/794x1000/CVa8ik.png" width="20%" /><img src="https://img.itch.zone/aW1hZ2UvNTU1NDEzNC8zMzUzNDU5OS5wbmc=/794x1000/LfuaYV.png" width="20%" />
 
 ## 📋 System Requirements
 
