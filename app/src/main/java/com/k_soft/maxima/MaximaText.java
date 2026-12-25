@@ -1,7 +1,10 @@
 /*
     Copyright (C) 2012-2019 Yasuaki Honda (yasuaki.honda@gmail.com)
+	Copyright (C) 2026 Karen Kharatian (https://github.com/karen-kharatian)
 
     This file is part of MaximaOnAndroid.
+    Originally developed by Yasuaki Honda.
+	This fork is maintained and further developed by Karen Kharatian.
 
     This program is free software: you can redistribute it and/or modify
 	it under the terms of the GNU General Public License as published by
