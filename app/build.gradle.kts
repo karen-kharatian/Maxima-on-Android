@@ -17,7 +17,6 @@
 	along with this program. If not, see https://www.gnu.org/licenses/.
 */
 
-import com.android.build.api.variant.DeviceTestBuilder
 import java.io.FileInputStream
 import java.net.URI
 import java.security.MessageDigest
@@ -201,11 +200,6 @@ val nativeSha256 = "b62ff2f607043f219436a3eddc3e0c7540d379706189aacda8849aac1c5f
 val nativeDir = providers.gradleProperty("moa.nativeDir")
 
 androidComponents {
-    // Disable the androidTest component across all variants so instrumented tests
-    // are excluded from Gradle configuration and build tasks.
-    beforeVariants(selector().all()) { variantBuilder ->
-        variantBuilder.deviceTests[DeviceTestBuilder.ANDROID_TEST_TYPE]?.enable = false
-    }
     onVariants(selector().all()) { variant ->
         val variantName = variant.name.replaceFirstChar { it.uppercaseChar() }
         val task = tasks.register<PrepareNativeBundle>("prepare${variantName}NativeBundle") {
