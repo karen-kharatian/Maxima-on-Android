@@ -382,7 +382,7 @@ public class MainActivity extends AppCompatActivity implements
 			if (resultCode == RESULT_OK && data != null && data.getData() != null) {
 				copyScriptFileToInputArea(data.getData());
 			}
-		} else if (ManualActivity.SENDER.equals(sender)) {
+		} else if (ManualActivity.SENDER.equals(sender) || LocalPageActivity.SENDER.equals(sender)) {
 			if (resultCode == RESULT_OK) {
 				String mcmd = data.getStringExtra("maxima command");
 				if (mcmd != null) {
@@ -1259,7 +1259,7 @@ public class MainActivity extends AppCompatActivity implements
 		intent.setAction(Intent.ACTION_VIEW);
 		intent.putExtra("url", url);
 		intent.putExtra("title", getString(titleResId));
-		this.startActivity(intent);
+		this.startActivityForResult(intent, 0);
 	}
 
 	private void showPreference() {

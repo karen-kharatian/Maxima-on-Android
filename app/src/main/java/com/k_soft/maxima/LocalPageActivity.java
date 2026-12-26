@@ -52,6 +52,7 @@ import java.io.ByteArrayOutputStream;
 
 /** Shows a local page: a graph (maxout.html) or the About page. */
 public class LocalPageActivity extends AppCompatActivity {
+	static final String SENDER = "LocalPageActivity";
 	WebView webview = null;
 	/* Back goes back in the page history first; enabled only while there is one. */
 	private final OnBackPressedCallback backInPage = new OnBackPressedCallback(false) {
@@ -163,6 +164,24 @@ public class LocalPageActivity extends AppCompatActivity {
 				@JavascriptInterface
 				public String getAppVersion() {
 					return BuildConfig.VERSION_NAME;
+				}
+
+				@JavascriptInterface
+				public void sendExample(final String command) {
+					if (command == null || !command.startsWith("(%i")) {
+						return;
+					}
+					// Forward the selected example to MainActivity so Next Example can step through it.
+					runOnUiThread(new Runnable() {
+						@Override
+						public void run() {
+							Intent intent = new Intent();
+							intent.putExtra("sender", SENDER);
+							intent.putExtra("maxima command", command);
+							setResult(RESULT_OK, intent);
+							finish();
+						}
+					});
 				}
 			}, "MOA");
 		}

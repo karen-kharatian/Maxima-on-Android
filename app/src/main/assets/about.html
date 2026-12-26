@@ -555,6 +555,7 @@
       color: var(--text-muted);
     }
 
+    .ref-note + .example-block,
     .example-block + .example-block {
       margin-top: 12px;
     }
@@ -566,6 +567,31 @@
 
     .example-block .code-block {
       margin-top: 0;
+    }
+
+    /* Clickable Maxima input lines (%iN) that send examples to the console */
+    .example-input {
+      display: block;
+      margin: 0 -14px;
+      padding: 1px 14px 1px 11px;
+      border-left: 3px solid transparent;
+      cursor: pointer;
+      transition: background-color 150ms ease, border-color 150ms ease;
+    }
+
+    .example-input:hover,
+    .example-input:focus-visible {
+      background-color: var(--accent-soft);
+      border-left-color: var(--accent);
+      outline: none;
+    }
+
+    .example-input:active {
+      background-color: var(--accent-border);
+    }
+
+    .example-output {
+      display: block;
     }
 
     /* Contributors list */
@@ -810,7 +836,8 @@
       .section-trigger,
       .sub-trigger,
       .chevron,
-      .license-toggle-btn {
+      .license-toggle-btn,
+      .example-input {
         transition: none;
       }
     }
@@ -1086,6 +1113,10 @@
                 </div>
 
                 <h3 class="sub-heading">Examples</h3>
+                <p class="ref-note">
+                  Tap any <code>(%iN)</code> line to load it into the input box. Use <strong>Next Example</strong>
+                  in the menu to step through the remaining commands in the same block.
+                </p>
 
                 <div class="example-block">
                   <div class="code-example-label">Circle and line intersection (boolean &amp; parametric)</div>
@@ -2847,6 +2878,74 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.</pre>
           this.setAttribute("aria-expanded", String(!isExpanded));
           panel.hidden = isExpanded;
         });
+      }
+
+      /* Make (%iN) lines inside code blocks clickable so they load into the Maxima input box. */
+      function bindExampleBlock(block) {
+        var raw = block.textContent || "";
+        if (!/^\(%i\d+\)/m.test(raw)) return;
+        var lines = raw.split("\n");
+        var groups = [];
+        var current = null;
+        for (var k = 0; k < lines.length; k++) {
+          var line = lines[k];
+          if (/^\(%i\d+\)/.test(line)) {
+            if (current) groups.push(current);
+            current = { isInput: true, lines: [line] };
+          } else if (/^\(%o\d+\)/.test(line)) {
+            if (current) groups.push(current);
+            current = { isInput: false, lines: [line] };
+          } else if (current) {
+            current.lines.push(line);
+          } else {
+            current = { isInput: false, lines: [line] };
+          }
+        }
+        if (current) groups.push(current);
+
+        block.textContent = "";
+        for (var g = 0; g < groups.length; g++) {
+          var groupText = groups[g].lines.join("\n");
+          if (groups[g].isInput) {
+            var span = document.createElement("span");
+            span.className = "example-input";
+            span.setAttribute("role", "button");
+            span.setAttribute("tabindex", "0");
+            span.textContent = groupText;
+            (function (startIndex) {
+              function activate() {
+                var sel = window.getSelection ? String(window.getSelection()) : "";
+                if (sel && sel.length > 0) return;
+                var tail = [];
+                for (var t = startIndex; t < groups.length; t++) {
+                  tail.push(groups[t].lines.join("\n"));
+                }
+                var payload = tail.join("\n");
+                if (window.MOA && window.MOA.sendExample) {
+                  window.MOA.sendExample(payload);
+                }
+              }
+              span.addEventListener("click", activate);
+              span.addEventListener("keydown", function (ev) {
+                if (ev.key === "Enter" || ev.key === " ") {
+                  ev.preventDefault();
+                  activate();
+                }
+              });
+            })(g);
+            block.appendChild(span);
+          } else {
+            var outSpan = document.createElement("span");
+            outSpan.className = "example-output";
+            outSpan.textContent = groupText;
+            block.appendChild(outSpan);
+          }
+        }
+      }
+
+      var codeBlocks = document.querySelectorAll(".code-block");
+      for (var c = 0; c < codeBlocks.length; c++) {
+        bindExampleBlock(codeBlocks[c]);
       }
 
       /* Toggle individual component license texts between Show License and Hide License. */
