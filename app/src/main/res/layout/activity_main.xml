@@ -33,7 +33,8 @@
             <com.k_soft.maxima.ClampedWebView
                 android:id="@+id/webView1"
                 android:layout_width="match_parent"
-                android:layout_height="match_parent" />
+                android:layout_height="match_parent"
+                android:scrollbars="vertical" />
 
             <!-- Indeterminate progress indicator shown above the input row during calculations -->
             <ProgressBar

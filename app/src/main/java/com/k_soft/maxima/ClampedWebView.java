@@ -36,14 +36,23 @@ public class ClampedWebView extends WebView {
 
     public ClampedWebView(Context context) {
         super(context);
+        init();
     }
 
     public ClampedWebView(Context context, AttributeSet attrs) {
         super(context, attrs);
+        init();
     }
 
     public ClampedWebView(Context context, AttributeSet attrs, int defStyleAttr) {
         super(context, attrs, defStyleAttr);
+        init();
+    }
+
+    private void init() {
+        // Hide only the horizontal scrollbar indicator so it does not overlap calcProgressBar;
+        // horizontal scrolling itself remains enabled.
+        setHorizontalScrollBarEnabled(false);
     }
 
     /** Sets the measured content size in CSS px; 0 or less means unknown (default behaviour). */
