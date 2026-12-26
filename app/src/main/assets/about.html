@@ -747,9 +747,12 @@
           <div class="guide-group">
             <h2 class="guide-heading">Requirements &amp; Known Limitations</h2>
             <ul class="guide-list">
-              <li>Requires Android 7.0 (API 24) or higher on a 64-bit CPU architecture (<code>arm64-v8a</code> or <code>x86_64</code>).</li>
+              <li>Requires Android 7.0 (API 24) or higher on a 64-bit CPU architecture (<code>arm64-v8a</code> or <code>x86_64</code>), and about 85 MB of additional free storage for Maxima data.</li>
               <li><code>load(lapack)</code> is not supported.</li>
-              <li><code>plotdf</code> is not supported; use <code>drawdf</code> as an alternative.</li>
+              <li><code>plotdf</code> and <code>ploteq</code> are not supported; use <code>drawdf</code> as an alternative for direction fields.</li>
+              <li>The <code>describe(...)</code> / <code>?</code> console help command is disabled; use the built-in <strong>Manual</strong> instead.</li>
+              <li>Loaded script files are limited to 10 MB.</li>
+              <li>No compiler is available on the device, so compiling Maxima or Lisp code (for example, <code>compile</code>) is not supported.</li>
             </ul>
           </div>
         </div>
@@ -811,7 +814,7 @@
 					<li><strong>Font size controls:</strong> Improved font size settings in <code>Preferences</code> with intuitive sliders, dedicated units (<code>sp</code> for input, <code>px</code> for MathJax output), and a live text preview.</li>
                     <li><strong>Rewritten About page:</strong> Completely rewrote the <code>About</code> page and removed the outdated <code>jQuery Mobile</code> framework, which had previously been used solely for styling it.</li>
                     <li><strong>Multi-statement command execution:</strong> You can now enter multiple Maxima statements in a single submission (separated by <code>;</code>, <code>$</code>, or line-oriented <code>:</code> / <code>?</code> commands such as <code>:lisp</code>). Each statement is echoed and executed sequentially with its own <code>%iN</code>/<code>%oN</code> prompt so outputs stay in sync and plots open automatically when done. Duplicate terminators and comment-only segments are ignored, strings and nested block comments are respected, and execution pauses safely on interactive prompts (e.g., <code>asksign</code>) or interrupts.</li>
-					<li><strong>Updated autocompletion:</strong> Added 281 new entries to <code>maxima_completions.xml</code> so autocompletion matches the updated Maxima 5.50.0 core.</li>
+					<li><strong>Updated autocompletion:</strong> Added 281 new entries so autocompletion matches the updated Maxima 5.50.0 core.</li>
                     <li><strong>Versioning scheme:</strong> Adopted the <code>&lt;Maxima version&gt;-&lt;app revision&gt;</code> versioning scheme (e.g., <code>5.50.0-1</code>) to clearly reflect both the underlying Maxima core version and Android app updates.</li>
 					<li><strong>Privacy &amp; security:</strong> Removed the <code>INTERNET</code> permission from <code>AndroidManifest.xml</code>, leaving the app with zero required permissions. External links now open directly in the device's default browser.</li>
                     <li><strong>Build system &amp; codebase modernization:</strong> Added, updated, and fixed numerous <code>Java</code>, <code>HTML</code>, and <code>XML</code> files, as well as unit tests and supporting resources; migrated Gradle build scripts from <code>Groovy DSL</code> to <code>Kotlin DSL</code> and authored the updated build configuration; the app is continuously maintained to target a current Android SDK, and project dependencies are regularly updated; enabled release minification and resource shrinking with ProGuard rules; and removed obsolete and unnecessary files.</li>

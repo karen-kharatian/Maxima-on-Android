@@ -102,7 +102,7 @@ Maintains and actively develops this fork, modernizing its architecture, user in
 
 **Maxima core**
 - **Multi-statement command execution:** You can now enter multiple Maxima statements in a single submission (separated by `;`, `$`, or line-oriented `:` / `?` commands such as `:lisp`). Each statement is echoed and executed sequentially with its own `%iN`/`%oN` prompt so outputs stay in sync and plots open automatically when done. Duplicate terminators and comment-only segments are ignored, strings and nested block comments are respected, and execution pauses safely on interactive prompts (e.g., `asksign`) or interrupts.
-- **Updated autocompletion:** Added 281 new entries to `maxima_completions.xml` so autocompletion matches the updated Maxima 5.50.0 core.
+- **Updated autocompletion:** Added 281 new entries so autocompletion matches the updated Maxima 5.50.0 core.
 - **Versioning scheme:** Adopted the `<Maxima version>-<app revision>` versioning scheme (e.g., `5.50.0-1`) to clearly reflect both the underlying Maxima core version and Android app updates.
 
 **Privacy & security**
