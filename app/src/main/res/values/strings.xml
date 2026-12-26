@@ -30,12 +30,12 @@
     </string-array>
 
     <string name="app_name">Maxima on Android</string>
-    <string name="storage_insufficient_for_maxima_data">Maxima on Android requires an additional 85 MB of free storage to install Maxima data. There does not appear to be enough space available. Press Cancel and free up at least 85 MB, then launch Maxima on Android again.</string>
+    <string name="storage_insufficient_for_maxima_data">Maxima on Android requires an additional 50 MB of free storage to install Maxima data. There does not appear to be enough space available. Press Cancel and free up at least 50 MB, then launch Maxima on Android again.</string>
     <string name="deletion_of_existing_files__failed">Deletion of existing files failed.</string>
     <string name="install_failure">Installation did not complete. Please uninstall the app and try installing it again.</string>
     <string name="OK">OK</string>
     <string name="installer_title">Maxima on Android Installer</string>
-    <string name="install_instructions">Maxima on Android will install an additional 85 MB of data. Checking available storage space… Installation will start automatically if there is enough space.</string>
+    <string name="install_instructions">Maxima on Android will install an additional 50 MB of data. Checking available storage space… Installation will start automatically if there is enough space.</string>
     <string name="install_additions">Installing additions</string>
     <string name="install_maxima_data">Installing Maxima data</string>
     <string name="quit_hint">Use Quit in the menu.</string>

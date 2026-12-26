@@ -49,7 +49,7 @@ import androidx.appcompat.app.AppCompatActivity;
 public final class DataInstallerActivity extends AppCompatActivity {
 	static final String SENDER = "DataInstallerActivity";
 	private static final String TAG = "MoA";
-	private static final long REQUIRED_MB = 85;
+	private static final long REQUIRED_MB = 50;
 
 	/**
 	 * Files and directories left by earlier versions (maxima-x.y.z dirs are found separately).
