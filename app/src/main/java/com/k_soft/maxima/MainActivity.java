@@ -51,6 +51,7 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.View.OnTouchListener;
+import android.view.ViewTreeObserver;
 import android.webkit.ConsoleMessage;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
@@ -70,6 +71,7 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.Toolbar;
 import androidx.core.content.ContextCompat;
 import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 import androidx.core.widget.ImageViewCompat;
 import androidx.core.content.pm.PackageInfoCompat;
 import java.io.BufferedReader;
@@ -123,6 +125,32 @@ public class MainActivity extends AppCompatActivity implements
 	private static final int READ_REQUEST_CODE = 42;
 	private static final long SCRIPT_FILE_MAX_SIZE = 10000000L;
 	private Boolean appliedDarkMode = null;
+	/* Pending command text to select once the user taps editText and opens the keyboard. */
+	private String pendingSelectAllText = null;
+	private boolean awaitingImeAfterInputTap = false;
+	private boolean wasKeyboardVisible = false;
+	private final ViewTreeObserver.OnGlobalLayoutListener keyboardLayoutListener =
+			new ViewTreeObserver.OnGlobalLayoutListener() {
+				@Override
+				public void onGlobalLayout() {
+					boolean keyboardVisible = isKeyboardVisible();
+					boolean opened = !wasKeyboardVisible && keyboardVisible;
+					wasKeyboardVisible = keyboardVisible;
+					if (opened && awaitingImeAfterInputTap && pendingSelectAllText != null) {
+						final String expectedText = pendingSelectAllText;
+						clearPendingSelectAll();
+						editText.post(new Runnable() {
+							@Override
+							public void run() {
+								if (editText != null && isKeyboardVisible()
+										&& editText.getText().toString().equals(expectedText)) {
+									editText.selectAll();
+								}
+							}
+						});
+					}
+				}
+			};
 	/* Settings changed in PreferencesActivity; applied in onResume(). */
 	private final Set<String> changedSettings = new HashSet<String>();
 	private final SharedPreferences.OnSharedPreferenceChangeListener settingsListener =
@@ -269,6 +297,16 @@ public class MainActivity extends AppCompatActivity implements
 		}
 
 		editText.setOnEditorActionListener(this);
+		editText.setOnClickListener(new View.OnClickListener() {
+			@Override
+			public void onClick(View v) {
+				if (pendingSelectAllText != null && !isKeyboardVisible()) {
+					awaitingImeAfterInputTap = true;
+				}
+			}
+		});
+		findViewById(R.id.mainRoot).getViewTreeObserver()
+				.addOnGlobalLayoutListener(keyboardLayoutListener);
 		completionAdapter =
 				new ArrayAdapter<String>(this,
 						R.layout.item_completion, getResources().getStringArray(R.array.maxima_completions)) {
@@ -530,6 +568,10 @@ public class MainActivity extends AppCompatActivity implements
 	@Override
 	protected void onDestroy() {
 		isExiting = true;
+		View root = findViewById(R.id.mainRoot);
+		if (root != null && root.getViewTreeObserver().isAlive()) {
+			root.getViewTreeObserver().removeOnGlobalLayoutListener(keyboardLayoutListener);
+		}
 		PreferenceManager.getDefaultSharedPreferences(this)
 				.unregisterOnSharedPreferenceChangeListener(settingsListener);
 		InteractiveProcess qepcad = activeQepcadProcess;
@@ -621,6 +663,7 @@ public class MainActivity extends AppCompatActivity implements
 	private void copyExampleInputToInputArea() {
 		if (mcmdArray == null)
 			return;
+		clearPendingSelectAll();
 		editText.setText(mcmdArray[mcmdArrayIndex]);
 		editText.setSelection(mcmdArray[mcmdArrayIndex].length());
 		editText.requestFocus();
@@ -638,6 +681,7 @@ public class MainActivity extends AppCompatActivity implements
 
 			@Override
 			public void run() {
+				clearPendingSelectAll();
 				editText.setText(text);
 				// Return focus from WebView to editText so the IME keeps editText's inputType (including the number row).
 				editText.requestFocus();
@@ -689,6 +733,7 @@ public class MainActivity extends AppCompatActivity implements
 			runOnUiThread(new Runnable() {
 				@Override
 				public void run() {
+					clearPendingSelectAll();
 					editText.setText(oText);
 					// Return focus from WebView to editText so the IME keeps editText's inputType (including the number row).
 					editText.requestFocus();
@@ -883,6 +928,37 @@ public class MainActivity extends AppCompatActivity implements
 		return true;
 	}
 
+	private boolean isKeyboardVisible() {
+		if (editText == null) {
+			return false;
+		}
+		WindowInsetsCompat insets = ViewCompat.getRootWindowInsets(editText);
+		return insets != null && insets.isVisible(WindowInsetsCompat.Type.ime());
+	}
+
+	private void clearPendingSelectAll() {
+		pendingSelectAllText = null;
+		awaitingImeAfterInputTap = false;
+	}
+
+	/**
+	 * Selects the submitted command immediately when the keyboard is open; otherwise defers
+	 * selection until the user taps the input field and the keyboard opens.
+	 */
+	private void selectAllOrDefer(String rawInput) {
+		if (rawInput == null || editText == null
+				|| !editText.getText().toString().equals(rawInput)) {
+			return;
+		}
+		if (isKeyboardVisible()) {
+			clearPendingSelectAll();
+			editText.selectAll();
+		} else {
+			pendingSelectAllText = rawInput;
+			awaitingImeAfterInputTap = false;
+		}
+	}
+
 	/**
 	 * Sends a command to Maxima and echoes it as %iN in the console.
 	 * When {@code fromInputField} is false, the input field is left untouched.
@@ -911,9 +987,8 @@ public class MainActivity extends AppCompatActivity implements
 			// without triggering Maxima-only side effects in displayMaximaCmdResults.
 			webview.loadUrl("javascript:window.UpdateText('"
 					+ unclosedError + "<br><br>" + lastPrompt + "')");
-			if (fromInputField && editText != null
-					&& editText.getText().toString().equals(rawInput)) {
-				editText.selectAll();
+			if (fromInputField) {
+				selectAllOrDefer(rawInput);
 			}
 			return;
 		}
@@ -1125,10 +1200,7 @@ public class MainActivity extends AppCompatActivity implements
 					if (!isExiting) {
 						setComputing(false);
 						// Select all only for commands typed in the input field that have not been edited since.
-						if (rawInput != null && editText != null
-								&& editText.getText().toString().equals(rawInput)) {
-							editText.selectAll();
-						}
+						selectAllOrDefer(rawInput);
 					}
 				}
 			});
@@ -1309,6 +1381,9 @@ public class MainActivity extends AppCompatActivity implements
 
 	@Override
 	public boolean onTouch(View arg0, MotionEvent arg1) {
+		if (arg0 == webview && arg1.getAction() == MotionEvent.ACTION_DOWN) {
+			awaitingImeAfterInputTap = false;
+		}
 		if ((arg0 == webview) && (arg1.getAction() == MotionEvent.ACTION_UP)) {
 			@SuppressWarnings("deprecation")
 			float sc = webview.getScale();
@@ -1456,6 +1531,7 @@ public class MainActivity extends AppCompatActivity implements
 			Toast.makeText(this, R.string.script_file_too_large, Toast.LENGTH_LONG).show();
 			return;
 		}
+		clearPendingSelectAll();
 		editText.setText("batch(\"" + script.getAbsolutePath() + "\");");
 	}
 
