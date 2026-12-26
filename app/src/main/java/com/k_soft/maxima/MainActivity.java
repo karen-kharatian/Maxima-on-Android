@@ -191,7 +191,7 @@ public class MainActivity extends AppCompatActivity implements
 		appliedDarkMode = ThemeHelper.isDarkMode(this);
 		internalDir = this.getFilesDir();
 
-		webview = (WebView) findViewById(R.id.webView1);
+		webview = findViewById(R.id.webView1);
 		webview.getSettings().setJavaScriptEnabled(true);
 		if ((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
 			WebView.setWebContentsDebuggingEnabled(true);
@@ -889,7 +889,7 @@ public class MainActivity extends AppCompatActivity implements
 		webview.post(scrollToEndRunnable);
 	}
 
-	public boolean onEditorAction(TextView testview, int id, KeyEvent keyEvent) {
+	public boolean onEditorAction(TextView textView, int id, KeyEvent keyEvent) {
 		if (isComputing || isExiting) {
 			// Ignore keyboard Enter/Send while a calculation is already running.
 			return true;
@@ -1216,7 +1216,7 @@ public class MainActivity extends AppCompatActivity implements
 		for (int i = 0; i < resArray.length; i++) {
 			if (i % 2 == 0) {
 				/* normal text, as we are outside of $$$$$$...$$$$$$ */
-				if (resArray[i].equals(""))
+				if (resArray[i].isEmpty())
 					continue;
 				final String htmlStr = MaximaText.substitute(resArray[i], "\n", "<br>");
 				runOnUiThread(new Runnable() {@Override public void run() {webview.loadUrl("javascript:window.UpdateText('" + htmlStr + "')");}});
@@ -1319,7 +1319,7 @@ public class MainActivity extends AppCompatActivity implements
 					public void run() {
 						try {
 							proc.maximaCmd("quit();\n");
-						} catch (Exception e) {
+						} catch (Exception ignored) {
 						} finally {
 							proc.destroyForcibly();
 							sem.release();
