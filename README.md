@@ -93,7 +93,7 @@ Maintains and actively develops this fork, modernizing its architecture, user in
 - **Full Application Quit:** The `Quit` button is now accessible even during ongoing computations and fully terminates the application, including active Maxima and QEPCAD B child processes. Process termination is handled off the UI thread, allowing the app to close cleanly at any time. Unlike the original version, which only sends the app to the background, the new implementation actually exits the application.
 
 **Interface & theming**
-- **Dark Mode:** Added full Dark Mode support  — follow the system preference or manually choose a Light or Dark theme.
+- **Dark Mode:** Added full Dark Mode support — follow the system preference or manually choose a Light or Dark theme.
 - **Modernized interface:** Applied numerous UI improvements across the app, added missing menu bars, and removed unnecessary buttons.
 - **Pinch-to-zoom (two-finger zoom):** Fixed two issues from the original app where zooming in prevented zooming back out and changing zoom required restarting the app for text wrapping to adjust. Zoom can now be freely increased and decreased, with the page layout reflowing immediately without a restart.
 - **Circular send button:** Replaced the text `Enter` button with a circular messenger-style send icon button featuring theme-aware enabled and disabled states.
@@ -106,7 +106,7 @@ Maintains and actively develops this fork, modernizing its architecture, user in
 - **Versioning scheme:** Adopted the `<Maxima version>-<app revision>` versioning scheme (e.g., `5.50.0-1`) to clearly reflect both the underlying Maxima core version and Android app updates.
 
 **Privacy & security**
-- **Zero permissions:** Removed the `INTERNET` permission from `AndroidManifest.xml`, leaving the app with no required permissions. External links now open directly in the device's default browser.
+- **Zero permissions:** Removed the `INTERNET` permission from the app manifest, leaving the app with no required permissions. External links now open directly in the device's default browser.
 
 **Build system & codebase**
 - **Codebase improvements:** Added, updated, and fixed numerous `Java`, `HTML`, and `XML` files, as well as unit tests and supporting resources.
