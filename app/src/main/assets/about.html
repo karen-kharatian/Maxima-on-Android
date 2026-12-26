@@ -976,7 +976,7 @@
               <li>
                   <strong>Quantifier elimination (QEPCAD B):</strong> Load the interface package with <code>load(qepmax);</code> and pass quantified polynomial formulas to <code>qe(...)</code>. See the <strong>qepmax / QEPCAD B Reference</strong> below for full syntax and examples.
                   <div class="code-example-label">Example</div>
-                  <pre class="code-block">load(qepmax); qe([[A, x]], x^2 - 3*x + a &gt;= 0);</pre>
+                  <pre class="code-block">load(qepmax)$ qe([[A, x]], x^2 - 3*x + a &gt;= 0);</pre>
               </li>
               <li><strong>Scripts &amp; startup init:</strong> Use <strong>Load script file</strong> in the menu to run <code>.mac</code> files from storage, or place custom startup commands in <code>/data/local/tmp/maxima-init.mac</code>.</li>
             </ul>
@@ -1011,7 +1011,7 @@
                 <p>
                   Load the package once per session:
                 </p>
-                <pre class="code-block">load(qepmax);</pre>
+                <pre class="code-block">load(qepmax)$</pre>
                 <p class="ref-note">
                   On Android, QEPCAD B is used exclusively through <code>qepmax</code>; interactive command-line mode
                   is not available. Long computations can be canceled at any time with the toolbar <strong>Stop</strong> button.
@@ -1130,7 +1130,7 @@
 
                 <div class="example-block">
                   <div class="code-example-label">Circle and line intersection (boolean &amp; parametric)</div>
-                  <pre class="code-block">(%i1) load(qepmax);
+                  <pre class="code-block">(%i1) load(qepmax)$
 (%i2) qe([[E, x], [E, y]], x^2 + y^2 = 1 %and y = x/2 + 1/3);
 (%o2) true
 (%i3) qe([[E, x], [E, y]], x^2 + y^2 = 1 %and y = x/2 + 5);
