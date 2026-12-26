@@ -397,6 +397,177 @@
       margin-top: 4px;
     }
 
+    /* Nested collapsible reference subsection inside Overview & Quick Guide */
+    .sub-card {
+      margin-top: 18px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      background-color: var(--surface-subtle);
+      overflow: hidden;
+    }
+
+    .sub-trigger {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 13px 15px;
+      border: 0;
+      background: transparent;
+      color: var(--text);
+      text-align: left;
+      transition: background-color 150ms ease;
+    }
+
+    .sub-trigger:hover {
+      background-color: var(--surface-hover);
+    }
+
+    .sub-trigger[aria-expanded="true"] .chevron {
+      transform: rotate(180deg);
+      color: var(--accent);
+    }
+
+    .sub-trigger-title {
+      display: block;
+      font-size: 14px;
+      font-weight: 600;
+      line-height: 1.3;
+      color: var(--text);
+    }
+
+    .sub-trigger-subtitle {
+      display: block;
+      margin-top: 2px;
+      font-size: 12.5px;
+      line-height: 1.35;
+      color: var(--text-muted);
+    }
+
+    .sub-content {
+      padding: 4px 15px 16px;
+      border-top: 1px solid var(--border);
+      background-color: var(--surface);
+      font-size: 14px;
+      color: var(--text-secondary);
+    }
+
+    .sub-content[hidden] {
+      display: none;
+    }
+
+    .sub-content p {
+      margin: 8px 0 0;
+      line-height: 1.55;
+    }
+
+    .sub-heading {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      margin: 16px 0 8px;
+      font-size: 13px;
+      font-weight: 600;
+      line-height: 1.35;
+      color: var(--accent);
+    }
+
+    .sub-heading::before {
+      content: "";
+      width: 3px;
+      height: 12px;
+      border-radius: 2px;
+      background-color: var(--accent);
+      flex-shrink: 0;
+    }
+
+    .sub-heading:first-child {
+      margin-top: 12px;
+    }
+
+    .fn-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .fn-item {
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background-color: var(--surface-subtle);
+    }
+
+    .fn-sig {
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text);
+      word-break: break-word;
+    }
+
+    .fn-item p {
+      margin: 5px 0 0;
+      font-size: 13.5px;
+      line-height: 1.5;
+      color: var(--text-secondary);
+    }
+
+    .ref-table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+    }
+
+    .ref-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    .ref-table th,
+    .ref-table td {
+      padding: 7px 10px;
+      text-align: left;
+      vertical-align: top;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .ref-table tr:last-child td {
+      border-bottom: 0;
+    }
+
+    .ref-table th {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      background-color: var(--surface-subtle);
+    }
+
+    .ref-table td:first-child {
+      white-space: nowrap;
+    }
+
+    .ref-note {
+      margin-top: 8px;
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    .example-block + .example-block {
+      margin-top: 12px;
+    }
+
+    .example-block .code-example-label {
+      margin-top: 0;
+      margin-bottom: 4px;
+    }
+
+    .example-block .code-block {
+      margin-top: 0;
+    }
+
     /* Contributors list */
     .credit-list {
       display: flex;
@@ -637,6 +808,7 @@
 
     @media (prefers-reduced-motion: reduce) {
       .section-trigger,
+      .sub-trigger,
       .chevron,
       .license-toggle-btn {
         transition: none;
@@ -765,12 +937,211 @@
               <li><strong>Interactive manual examples:</strong> In the <strong>Manual</strong>, tap any shaded session example to load its first command into the input box, then choose <strong>Next Example</strong> from the menu to step through subsequent lines.</li>
               <li><strong>Graphing with Gnuplot:</strong> Call <code>plot2d</code>, <code>plot3d</code>, <code>draw2d</code>, or <code>draw3d</code> to render plots. You can reopen the most recent plot via <strong>Graph</strong> in the menu.</li>
               <li>
-                  <strong>Quantifier elimination (QEPCAD B):</strong> Load the interface package with <code>load(qepmax);</code> and pass quantified polynomial formulas to <code>qe(...)</code>.
+                  <strong>Quantifier elimination (QEPCAD B):</strong> Load the interface package with <code>load(qepmax);</code> and pass quantified polynomial formulas to <code>qe(...)</code>. See the <strong>qepmax / QEPCAD B Reference</strong> below for full syntax and examples.
                   <div class="code-example-label">Example</div>
                   <pre class="code-block">load(qepmax); qe([[A, x]], x^2 - 3*x + a &gt;= 0);</pre>
               </li>
               <li><strong>Scripts &amp; startup init:</strong> Use <strong>Load script file</strong> in the menu to run <code>.mac</code> files from storage, or place custom startup commands in <code>/data/local/tmp/maxima-init.mac</code>.</li>
             </ul>
+
+            <!-- Collapsible qepmax / QEPCAD B reference -->
+            <div class="sub-card">
+              <button
+                type="button"
+                class="sub-trigger"
+                aria-expanded="false"
+                aria-controls="section-qepmax"
+                data-section-toggle="section-qepmax"
+              >
+                <span class="section-title-group">
+                  <span class="sub-trigger-title">qepmax / QEPCAD B Reference</span>
+                  <span class="sub-trigger-subtitle">Real quantifier elimination syntax, functions, operators, and examples</span>
+                </span>
+                <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="6 9 12 15 18 9" />
+                </svg>
+              </button>
+
+              <div id="section-qepmax" class="sub-content" hidden>
+                <h3 class="sub-heading">Overview</h3>
+                <p>
+                  <code>qepmax</code> connects Maxima to <strong>QEPCAD B</strong> to perform
+                  <strong>real quantifier elimination</strong> using Cylindrical Algebraic Decomposition (CAD).
+                  Given a quantified formula over real variables built from polynomials or rational functions,
+                  it returns an equivalent quantifier-free condition containing only free variables
+                  (or <code>true</code> / <code>false</code>).
+                </p>
+                <p>
+                  Load the package once per session:
+                </p>
+                <pre class="code-block">load(qepmax);</pre>
+                <p class="ref-note">
+                  On Android, QEPCAD B is used exclusively through <code>qepmax</code>; interactive command-line mode
+                  is not available. Long computations can be canceled at any time with the toolbar <strong>Stop</strong> button.
+                </p>
+
+                <h3 class="sub-heading">Functions</h3>
+                <div class="fn-list">
+                  <div class="fn-item">
+                    <div class="fn-sig">qe(QFVList, LogicalExp)</div>
+                    <p>
+                      Eliminates all quantified variables listed in <code>QFVList</code> and returns an equivalent
+                      quantifier-free Maxima formula in the remaining free variables. Passing an empty list
+                      <code>[]</code> simplifies a quantifier-free formula. Nested <code>qe(...)</code> calls inside
+                      <code>LogicalExp</code> are supported.
+                    </p>
+                  </div>
+                  <div class="fn-item">
+                    <div class="fn-sig">etf_root(k, poly)</div>
+                    <p>
+                      Extended Tarski Formula term denoting the <em>k</em>-th smallest real root of polynomial
+                      <code>poly</code> (negative integers count from the largest root; for example, <code>-1</code>
+                      is the largest real root). Use it in comparisons such as
+                      <code>var op etf_root(k, poly)</code> or <code>etf_root(k, poly) op var</code>.
+                      Any variable appearing inside <code>poly</code> must be declared <strong>before</strong>
+                      <code>var</code> in <code>QFVList</code>.
+                    </p>
+                  </div>
+                  <div class="fn-item">
+                    <div class="fn-sig">Strict()</div>
+                    <p>
+                      Disables Maxima&apos;s automatic simplification for the next <code>qe(...)</code> call so that
+                      denominator-nonzero constraints are preserved (for example, keeping <code>x # 0</code> in
+                      <code>y = x/x</code>). Call it as <code>(Strict(), qe(...))</code>; simplification is restored
+                      automatically when <code>qe</code> runs.
+                    </p>
+                  </div>
+                </div>
+
+                <h3 class="sub-heading">Quantifiers</h3>
+                <p>
+                  <code>QFVList</code> is a list of <code>[Q, var]</code> pairs using ordinary Maxima variables
+                  (indexed variables such as <code>x[1]</code> are not supported).
+                </p>
+                <div class="ref-table-wrap">
+                  <table class="ref-table">
+                    <thead>
+                      <tr>
+                        <th>Symbol</th>
+                        <th>Meaning</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td><code>A</code></td>
+                        <td>Universal quantifier: for all real values</td>
+                      </tr>
+                      <tr>
+                        <td><code>E</code></td>
+                        <td>Existential quantifier: there exists a real value</td>
+                      </tr>
+                      <tr>
+                        <td><code>Xk</code></td>
+                        <td>Exactly <em>k</em> distinct real values (positive integer <em>k</em>, e.g., <code>X1</code>, <code>X2</code>, <code>X3</code>)</td>
+                      </tr>
+                      <tr>
+                        <td><code>F</code></td>
+                        <td>There exist infinitely many real values</td>
+                      </tr>
+                      <tr>
+                        <td><code>G</code></td>
+                        <td>For all but finitely many real values</td>
+                      </tr>
+                      <tr>
+                        <td><code>C</code></td>
+                        <td>For a connected subset of real values</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+
+                <h3 class="sub-heading">Operators &amp; Predicates</h3>
+                <div class="ref-table-wrap">
+                  <table class="ref-table">
+                    <thead>
+                      <tr>
+                        <th>Category</th>
+                        <th>Supported Syntax</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td>Predicates</td>
+                        <td><code>=</code>, <code>#</code> (not equal), <code>&lt;</code>, <code>&lt;=</code>, <code>&gt;</code>, <code>&gt;=</code></td>
+                      </tr>
+                      <tr>
+                        <td>Logical operators</td>
+                        <td><code>%and</code>, <code>%or</code>, <code>%not</code>, <code>%implies</code>, <code>%replies</code>, <code>%eq</code></td>
+                      </tr>
+                      <tr>
+                        <td>Terms</td>
+                        <td>Multivariate polynomials and rational functions with rational coefficients</td>
+                      </tr>
+                      <tr>
+                        <td>Constants</td>
+                        <td><code>true</code>, <code>false</code></td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+
+                <h3 class="sub-heading">Examples</h3>
+
+                <div class="example-block">
+                  <div class="code-example-label">Circle and line intersection (boolean &amp; parametric)</div>
+                  <pre class="code-block">(%i1) load(qepmax);
+(%i2) qe([[E, x], [E, y]], x^2 + y^2 = 1 %and y = x/2 + 1/3);
+(%o2) true
+(%i3) qe([[E, x], [E, y]], x^2 + y^2 = 1 %and y = x/2 + 5);
+(%o3) false
+(%i4) qe([[E, x], [E, y]], x^2 + y^2 = 1 %and y = x/2 + a);
+(%o4) 4*a^2 - 5 &lt;= 0</pre>
+                </div>
+
+                <div class="example-block">
+                  <div class="code-example-label">Universal quantifier with implication</div>
+                  <pre class="code-block">(%i1) qe([[A, x]], x &gt; 3 %implies -2*x + 5 &lt; M);
+(%o1) M + 1 &gt;= 0</pre>
+                </div>
+
+                <div class="example-block">
+                  <div class="code-example-label">Exact number of real roots (Xk)</div>
+                  <pre class="code-block">(%i1) qe([[X2, x]], x^3 - 3*x + m = 0);
+(%o1) (m - 2 &lt;= 0) %and (m + 2 &gt;= 0) %and ((m - 2 = 0) %or (m + 2 = 0))</pre>
+                </div>
+
+                <div class="example-block">
+                  <div class="code-example-label">Indexed roots (etf_root) and variable ordering</div>
+                  <pre class="code-block">(%i1) qe([[E, x]], x = etf_root(2, x^2 - 2) %and x &gt; rat(1.41421357));
+(%o1) false
+(%i2) qe([[E, y], [E, x1], [E, x2]],
+         x1 = etf_root(1, x1^2 + y^2 - 1) %and
+         x2 = etf_root(2, x2^2 + y^2 - 1) %and
+         x2 - x1 &lt; 1/2);
+(%o2) true</pre>
+                </div>
+
+                <div class="example-block">
+                  <div class="code-example-label">Rational functions preserving denominator constraints</div>
+                  <pre class="code-block">(%i1) (Strict(), qe([], y = x/x));
+(%o1) (x # 0) %and (y - 1 = 0)
+(%i2) (Strict(), qe([], 0/(1 - x) &lt; 1/x));
+(%o2) (x - 1 # 0) %and (x &gt; 0)</pre>
+                </div>
+
+                <div class="example-block">
+                  <div class="code-example-label">Nested qe() call</div>
+                  <pre class="code-block">(%i1) qe([[A, x]], x &gt; 0 %implies qe([[E, y]], y &gt; 0 %and x*y = 1));
+(%o1) true</pre>
+                </div>
+
+                <p class="ref-note">
+                  Optimization tip: pass <code>v = expr</code> together with your constraints and eliminate all
+                  other variables to find exact bounds on <code>v</code>. Complex multi-variable problems can take
+                  significant time and memory on mobile devices.
+                </p>
+              </div>
+            </div>
           </div>
 
           <div class="guide-group">
