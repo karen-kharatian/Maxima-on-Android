@@ -99,7 +99,6 @@ public class MainActivity extends AppCompatActivity implements
 	String[] mcmdArray = null; /* manual example input will be stored. */
 	int mcmdArrayIndex = 0;
 	String maximaURL = null;
-	String manjp = "file:///android_asset/maxima-doc/ja/index.html";
 	String manen = "file:///android_asset/maxima-doc/en/index.html";
 	String manURL;
 	boolean manLangChanged = true;
@@ -711,6 +710,9 @@ public class MainActivity extends AppCompatActivity implements
 			String olabel="$%"+oNumStr;
 			String cmdstr=":lisp ($printf nil \"$$$$$$ R0 ~a $$$$$$\" "+olabel+")";
 			maximaProcess.maximaCmd(cmdstr + "\n");
+			if (exitIfMaximaExited()) {
+				return;
+			}
 			resString = maximaProcess.getProcessResult();
 			maximaProcess.clearStringBuilder();
 		} catch (IOException e) {
@@ -899,30 +901,6 @@ public class MainActivity extends AppCompatActivity implements
 		if (rawInput.equals("")) {
 			return true;
 		}
-		if (rawInput.equals("reload;")) {
-			webview.loadUrl(maximaURL);
-			return true;
-		}
-		if (rawInput.equals("sc;")) {
-			this.scrollToEnd();
-			return true;
-		}
-		if (rawInput.equals("quit();")) {
-			exitMOA();
-			return true;
-		}
-		if (rawInput.equals("aboutme;")) {
-			showHTML("file:///android_asset/about.html", R.string.menu_about);
-			return true;
-		}
-		if (rawInput.equals("man;")) {
-			showHTML(manen, R.string.menu_manual);
-			return true;
-		}
-		if (rawInput.equals("manj;")) {
-			showHTML(manjp, R.string.menu_manual);
-			return true;
-		}
 
 		submitCommand(rawInput, true);
 		return true;
@@ -1076,13 +1054,13 @@ public class MainActivity extends AppCompatActivity implements
 					});
 				}
 				maximaProcess.maximaCmd(cmdstr + "\n");
-				if (isExiting) {
+				if (isExiting || exitIfMaximaExited()) {
 					return;
 				}
 				String resString = maximaProcess.getProcessResult();
 				maximaProcess.clearStringBuilder();
 
-				while (isStartQepcadString(resString)) {
+				while (!maximaProcess.isEof() && isStartQepcadString(resString)) {
 					if (isExiting) {
 						return;
 					}
@@ -1136,7 +1114,7 @@ public class MainActivity extends AppCompatActivity implements
 						break;
 					}
 				}
-				if (isExiting) {
+				if (isExiting || exitIfMaximaExited()) {
 					return;
 				}
 				String trailingPrompt = displayMaximaCmdResults(resString);
@@ -1306,6 +1284,22 @@ public class MainActivity extends AppCompatActivity implements
 		}
 	}
 
+	/** Closes the app if Maxima has exited (EOF on stdout); returns true when handled. */
+	private boolean exitIfMaximaExited() {
+		if (maximaProcess != null && maximaProcess.isEof()) {
+			if (!isExiting) {
+				runOnUiThread(new Runnable() {
+					@Override
+					public void run() {
+						exitMOA();
+					}
+				});
+			}
+			return true;
+		}
+		return false;
+	}
+
 	private void exitMOA() {
 		if (isExiting) {
 			finishAndRemoveTask();
@@ -1317,7 +1311,7 @@ public class MainActivity extends AppCompatActivity implements
 			qepcad.destroyForcibly();
 		}
 		if (maximaProcess != null) {
-			if (!isComputing && sem.tryAcquire()) {
+			if (!isComputing && !maximaProcess.isEof() && sem.tryAcquire()) {
 				// Maxima is idle: ask it to quit cleanly off the UI thread, then destroy as a fallback.
 				final InteractiveProcess proc = maximaProcess;
 				new Thread(new Runnable() {

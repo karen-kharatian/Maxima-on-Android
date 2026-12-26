@@ -37,6 +37,7 @@ public class InteractiveProcess {
 	Process process;
 	InputStream is;
 	OutputStream os;
+	private volatile boolean eof = false;
 
 	public void execCommand(List<String> commandList) throws IOException,
 			Exception {
@@ -58,6 +59,7 @@ public class InteractiveProcess {
 		while (true) {
 			int c = is.read();
 			if (c == -1) {
+				eof = true;
 				is.close();
 				break;
 			}
@@ -87,6 +89,7 @@ public class InteractiveProcess {
 				 */
 				break;
 			} else if (c == -1) {
+				eof = true;
 				is.close();
 				break;
 			} else if (c == 0x5c) { // 0x5c needs to be escaped by 0x5c, the
@@ -105,6 +108,11 @@ public class InteractiveProcess {
 
 	public String getProcessResult() {
 		return (new String(this.sb));
+	}
+
+	/** Returns true after the process closed its output stream (EOF). */
+	public boolean isEof() {
+		return eof;
 	}
 
 	public void clearStringBuilder() {
