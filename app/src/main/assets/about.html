@@ -558,6 +558,20 @@
       white-space: nowrap;
     }
 
+    /* Bundled components summary table inside What is Maxima on Android? */
+    .components-table td:first-child {
+      color: var(--text);
+    }
+
+    .components-table .component-version {
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
     .ref-note {
       margin-top: 8px;
       font-size: 13px;
@@ -954,15 +968,70 @@
           <div class="guide-group">
             <h2 class="guide-heading">What is Maxima on Android?</h2>
             <p>
-              Maxima is a full-featured computer algebra system written in Common Lisp, descended from MIT's
-              Macsyma (1960s). It runs locally on your Android device via Embeddable Common Lisp (ECL), alongside
-              MathJax for typesetting mathematical formulas, Gnuplot for 2D/3D graphing, and QEPCAD B for real
-              quantifier elimination.
+              <strong>Maxima</strong> is a system for the manipulation of symbolic and numerical expressions,
+              including differentiation, integration, Taylor series, Laplace transforms, ordinary differential
+              equations, systems of linear equations, polynomials, sets, lists, vectors, matrices, and tensors.
+              It yields high-precision numerical results using exact fractions, arbitrary-precision integers,
+              and variable-precision floating-point numbers, and can plot functions and data in two and three
+              dimensions.
             </p>
             <p>
-              You can evaluate symbolic and numerical expressions including differentiation, integration, limits,
-              matrices, rational arithmetic, special functions, and algebraic equations offline.
+              Maxima is a descendant of <strong>Macsyma</strong>, the legendary computer algebra system
+              developed in the late 1960s at the Massachusetts Institute of Technology. Thanks to its
+              open-source nature, it is the only system based on that effort that remains publicly available
+              with an active user community. Macsyma was revolutionary in its day and inspired many later
+              systems, such as Maple and Mathematica.
             </p>
+            <p>
+              Thanks to <strong>ECL</strong> (Embeddable Common Lisp), Maxima is also available on Android —
+              the world's most popular operating system. <strong>Maxima on Android</strong> runs locally and
+              offline on your device, bringing together the following open-source components:
+            </p>
+
+            <h3 class="sub-heading">Bundled Components</h3>
+            <div class="ref-table-wrap">
+              <table class="ref-table components-table">
+                <thead>
+                  <tr>
+                    <th>Component</th>
+                    <th>Version</th>
+                    <th>Role</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><strong>Maxima</strong></td>
+                    <td class="component-version">5.50.0</td>
+                    <td>Symbolic and numerical computer algebra system</td>
+                  </tr>
+                  <tr>
+                    <td><strong>ECL</strong></td>
+                    <td class="component-version">26.5.5</td>
+                    <td>Embeddable Common Lisp runtime running Maxima natively on Android</td>
+                  </tr>
+                  <tr>
+                    <td><strong>Gnuplot</strong></td>
+                    <td class="component-version">6.0.6</td>
+                    <td>2D and 3D plotting engine for functions and data</td>
+                  </tr>
+                  <tr>
+                    <td><strong>MathJax</strong></td>
+                    <td class="component-version">4.1.3</td>
+                    <td>Mathematical formula typesetting and rendering</td>
+                  </tr>
+                  <tr>
+                    <td><strong>QEPCAD B</strong></td>
+                    <td class="component-version">1.74</td>
+                    <td>Real quantifier elimination via Cylindrical Algebraic Decomposition</td>
+                  </tr>
+                  <tr>
+                    <td><strong>SACLIB</strong></td>
+                    <td class="component-version">2.2.8</td>
+                    <td>Computer algebra library supporting QEPCAD B</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
           </div>
 
           <div class="guide-group">
