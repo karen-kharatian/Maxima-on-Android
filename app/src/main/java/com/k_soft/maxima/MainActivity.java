@@ -24,8 +24,6 @@ package com.k_soft.maxima;
 
 import android.annotation.SuppressLint;
 import android.app.AlertDialog;
-import android.content.ClipData;
-import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
@@ -102,7 +100,6 @@ public class MainActivity extends AppCompatActivity implements
 	String manen = "file:///android_asset/maxima-doc/en/index.html";
 	String manURL;
 	boolean manLangChanged = true;
-	boolean allExampleFinished = false;
 	Semaphore sem = new Semaphore(1);
 	MultiAutoCompleteTextView editText;
 	private ArrayAdapter<String> completionAdapter;
@@ -696,18 +693,27 @@ public class MainActivity extends AppCompatActivity implements
 		copyExampleInputToInputArea();
 	}
 
+	private boolean hasNextExample() {
+		return mcmdArray != null && mcmdArrayIndex < mcmdArray.length;
+	}
+
 	private void copyExampleInputToInputArea() {
-		if (mcmdArray == null)
+		if (!hasNextExample()) {
+			mcmdArray = null;
+			mcmdArrayIndex = 0;
+			invalidateOptionsMenu();
 			return;
+		}
 		clearPendingSelectAll();
 		editText.setText(mcmdArray[mcmdArrayIndex]);
 		editText.setSelection(mcmdArray[mcmdArrayIndex].length());
 		editText.requestFocus();
 		mcmdArrayIndex++;
-		if (mcmdArrayIndex == mcmdArray.length) {
-			allExampleFinished = true;
+		if (!hasNextExample()) {
+			mcmdArray = null;
 			mcmdArrayIndex = 0;
 		}
+		invalidateOptionsMenu();
 	}
 
 	@JavascriptInterface
@@ -779,8 +785,6 @@ public class MainActivity extends AppCompatActivity implements
 					editText.setSelection(editText.getText().length());
 				}
 			});
-			ClipboardManager clipboardManager = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-			clipboardManager.setPrimaryClip(ClipData.newPlainText("text", oText));
 		}
 	}
 
@@ -1175,16 +1179,6 @@ public class MainActivity extends AppCompatActivity implements
 					}
 				});
 			}
-			if (allExampleFinished) {
-				allExampleFinished = false;
-				runOnUiThread(new Runnable() {
-					@Override
-					public void run() {
-						Toast.makeText(MainActivity.this, "All examples are executed.",
-								Toast.LENGTH_LONG).show();
-					}
-				});
-			}
 		} catch (InterruptedException e) {
 			Thread.currentThread().interrupt();
 		} catch (IOException e) {
@@ -1444,6 +1438,10 @@ public class MainActivity extends AppCompatActivity implements
 			if (item != null) {
 				item.setEnabled(idle);
 			}
+		}
+		MenuItem nextExampleItem = menu.findItem(R.id.nextexample);
+		if (nextExampleItem != null) {
+			nextExampleItem.setEnabled(hasNextExample());
 		}
 		MenuItem actionItem = menu.findItem(R.id.action_reset_or_stop);
 		if (actionItem != null) {
