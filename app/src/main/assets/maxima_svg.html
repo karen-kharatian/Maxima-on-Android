@@ -343,29 +343,8 @@ under test directory. The name of the file is sample-dynamic-2.html -->
     }
   </script>
   <div id="MathList" style="height: auto">
-    Maxima on Android <span id="appVersion"></span><br>
-    originally written by Yasuaki Honda, <br>
-    forked and developed by Karen Kharatian,<br>
-    powered by MathJax 4.1.3 for math rendering <br>
-    powered by Gnuplot 6.0.6 for graph drawing <br>
-    <br>
-    Maxima 5.50.0 https://maxima.sourceforge.io <br>
-    using ECL 26.5.5<br>
-    Distributed under the GNU Public License. See the file COPYING.<br>
-    Dedicated to the memory of William Schelter.<br>
-    The function bug_report() provides bug reporting information.<br>
-    <br>
     (%i1)
   </div>
-  <script>
-    /* Sync the displayed app version with BuildConfig.VERSION_NAME from window.MOA. */
-    (function () {
-      var versionEl = document.getElementById("appVersion");
-      if (versionEl && window.MOA && window.MOA.getAppVersion) {
-        versionEl.textContent = window.MOA.getAppVersion();
-      }
-    })();
-  </script>
 
 </body>
 </html>
