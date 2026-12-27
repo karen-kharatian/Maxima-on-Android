@@ -62,7 +62,6 @@
     <string name="menu_new_session">New session</string>
     <string name="menu_reset_session">Reset session</string>
     <string name="menu_interrupt">Stop computation</string>
-    <string name="toast_no_graph">No graph to show.</string>
     <string name="enter">Enter</string>
     <string name="error_loading_script_file">Could not load script file.</string>
     <string name="script_file_too_large">File is too large. Size must not exceed 10 MB.</string>

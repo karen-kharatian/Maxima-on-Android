@@ -1317,7 +1317,7 @@ public class MainActivity extends AppCompatActivity implements
 				return;
 			}
 			// Maxima runs gnuplot itself; a plot command leaves maxout.html.
-			if (!isInterruptRequested && new File(internalDir, "maxout.html").exists()) {
+			if (!isInterruptRequested && hasGraph()) {
 				runOnUiThread(new Runnable() {
 					@Override
 					public void run() {
@@ -1449,12 +1449,21 @@ public class MainActivity extends AppCompatActivity implements
 		this.startActivityForResult(intent, 0);
 	}
 
+	private File graphFile() {
+		return new File(internalDir, "maxout.html");
+	}
+
+	private boolean hasGraph() {
+		if (internalDir == null) {
+			return false;
+		}
+		File graph = graphFile();
+		return graph.isFile() && graph.length() > 0;
+	}
+
 	private void showGraph() {
-		File graph = new File(internalDir, "maxout.html");
-		if (graph.exists()) {
-			showHTML("file://" + graph.getAbsolutePath(), R.string.menu_graph);
-		} else {
-			Toast.makeText(this, getString(R.string.toast_no_graph), Toast.LENGTH_LONG).show();
+		if (hasGraph()) {
+			showHTML("file://" + graphFile().getAbsolutePath(), R.string.menu_graph);
 		}
 	}
 
@@ -1611,7 +1620,7 @@ public class MainActivity extends AppCompatActivity implements
 		}
 		MenuItem graphItem = menu.findItem(R.id.graph);
 		if (graphItem != null) {
-			graphItem.setEnabled(!isRestarting && !isExiting);
+			graphItem.setEnabled(!isRestarting && !isExiting && hasGraph());
 		}
 		MenuItem nextExampleItem = menu.findItem(R.id.nextexample);
 		if (nextExampleItem != null) {
