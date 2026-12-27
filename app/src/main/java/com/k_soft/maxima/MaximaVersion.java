@@ -1,7 +1,7 @@
 /*
     Copyright (C) 2012-2019 Yasuaki Honda (yasuaki.honda@gmail.com)
 
-    This file is part of MaximaOnAndroid.
+    This file is part of Maxima on Android.
 
     This program is free software: you can redistribute it and/or modify
 	it under the terms of the GNU General Public License as published by
