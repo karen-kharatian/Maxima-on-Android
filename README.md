@@ -98,7 +98,7 @@ Maintains and actively develops this fork, modernizing its architecture, user in
 - **Pinch-to-zoom (two-finger zoom):** Fixed two issues from the original app where zooming in prevented zooming back out and changing zoom required restarting the app for text wrapping to adjust. Zoom can now be freely increased and decreased, with the page layout reflowing immediately without a restart.
 - **Circular send button:** Replaced the text `Enter` button with a circular messenger-style send icon button featuring theme-aware enabled and disabled states.
 - **Font size controls:** Improved font size settings in `Preferences` with intuitive sliders, dedicated units (`sp` for input, `px` for MathJax output), and a live text preview.
-- **Display overflow:** Added a `Preferences` setting to control how wide MathJax output formulas behave — choose between `Line break` (`linebreak`, default) to wrap long expressions onto multiple lines or `Scroll` (`scroll`) for horizontal scrolling. Changes apply immediately to already rendered formulas.
+- **Display overflow:** Added a `Preferences` setting to control how wide MathJax output formulas behave — choose between `Line break` (default) to wrap long expressions onto multiple lines or `Scroll` for horizontal scrolling. Changes apply immediately to already rendered formulas.
 - **Rewritten About page:** Completely rewrote the `About` page and removed the outdated `jQuery Mobile` framework, which had previously been used solely for styling it.
 
 **Maxima core**
