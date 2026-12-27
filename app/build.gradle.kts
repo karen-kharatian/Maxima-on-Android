@@ -195,8 +195,8 @@ abstract class PrepareNativeBundle : DefaultTask() {
 }
 
 val nativeRepo = "karen-kharatian/Maxima-on-Android-native"
-val nativeTag = "r4"
-val nativeSha256 = "b62ff2f607043f219436a3eddc3e0c7540d379706189aacda8849aac1c5ff6e6"
+val nativeTag = "r5"
+val nativeSha256 = "91c3baee18581f2a61910225b8b5b397414b60c122e49f381a31381e63b467fe"
 val nativeDir = providers.gradleProperty("moa.nativeDir")
 
 androidComponents {
