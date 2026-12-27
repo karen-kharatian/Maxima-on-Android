@@ -34,10 +34,11 @@ import android.os.Build;
 public class InteractiveProcess {
 	StringBuilder sb = new StringBuilder(); // output buffer
 	ProcessBuilder builder = null;
-	Process process;
-	InputStream is;
-	OutputStream os;
+	volatile Process process;
+	volatile InputStream is;
+	volatile OutputStream os;
 	private volatile boolean eof = false;
+	private volatile boolean destroyed = false;
 
 	public void execCommand(List<String> commandList) throws IOException,
 			Exception {
@@ -55,54 +56,80 @@ public class InteractiveProcess {
 		builder.redirectErrorStream(true);
 		// process starts
 		process = builder.start();
+		if (destroyed) {
+			eof = true;
+			destroyForcibly();
+			return;
+		}
 		is = process.getInputStream();
-		while (true) {
-			int c = is.read();
-			if (c == -1) {
+		if (destroyed) {
+			eof = true;
+			destroyForcibly();
+			return;
+		}
+		try {
+			while (true) {
+				int c = is.read();
+				if (c == -1) {
+					eof = true;
+					is.close();
+					break;
+				}
+				if (c == 0x04) {
+					break;
+				}
+				this.sb.append((char) c);
+			}
+		} catch (IOException e) {
+			if (destroyed) {
 				eof = true;
-				is.close();
-				break;
+				return;
 			}
-			if (c == 0x04) {
-				break;
-			}
-			this.sb.append((char) c);
+			throw e;
 		}
 	}
 
 	public void maximaCmd(String mcmd) throws IOException, Exception {
-		if (process == null || is == null) {
+		if (destroyed || process == null || is == null) {
 			return;
 		}
-		if (!mcmd.equals("")) {
-			// obtain process standard output stream
-			os = process.getOutputStream();
-			os.write(mcmd.getBytes("UTF-8"));
-			os.flush();
-		}
-		while (true) {
-			int c = is.read();
-			if (c == 0x04) {
-				/* 0x04 is the prompt indicator */
-				/*
-				 * if (is.available()==0) { break; }
-				 */
-				break;
-			} else if (c == -1) {
-				eof = true;
-				is.close();
-				break;
-			} else if (c == 0x5c) { // 0x5c needs to be escaped by 0x5c, the
-									// backslash.
-				this.sb.append((char) c);
-				this.sb.append((char) c);
-			} else if (c == 0x27) { // 0x27 needs to be escaped as it is q
-									// single quote.
-				this.sb.append((char) 0x5c);
-				this.sb.append((char) c);
-			} else {
-				this.sb.append((char) c);
+		try {
+			if (!mcmd.equals("")) {
+				// obtain process standard output stream
+				os = process.getOutputStream();
+				os.write(mcmd.getBytes("UTF-8"));
+				os.flush();
 			}
+			while (true) {
+				int c = is.read();
+				if (c == 0x04) {
+					/* 0x04 is the prompt indicator */
+					/*
+					 * if (is.available()==0) { break; }
+					 */
+					break;
+				} else if (c == -1) {
+					eof = true;
+					is.close();
+					break;
+				} else if (c == 0x5c) { // 0x5c needs to be escaped by 0x5c, the
+										// backslash.
+					this.sb.append((char) c);
+					this.sb.append((char) c);
+				} else if (c == 0x27) { // 0x27 needs to be escaped as it is q
+										// single quote.
+					this.sb.append((char) 0x5c);
+					this.sb.append((char) c);
+				} else {
+					this.sb.append((char) c);
+				}
+			}
+		} catch (IOException e) {
+			if (destroyed) {
+				eof = true;
+				return;
+			}
+			throw e;
 		}
 	}
 
@@ -119,13 +146,30 @@ public class InteractiveProcess {
 		this.sb.delete(0, this.sb.length());
 	}
 
-	/** Forcefully terminates the process so any blocking I/O unblocks immediately. */
+	/** Forcefully terminates the process and closes pipes so blocking I/O unblocks immediately. */
 	public void destroyForcibly() {
-		if (process != null) {
+		destroyed = true;
+		Process p = process;
+		if (p != null) {
 			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-				process.destroyForcibly();
+				p.destroyForcibly();
 			} else {
-				process.destroy();
+				p.destroy();
+			}
+		}
+		// Close streams even if a child process (e.g. gnuplot) inherited the pipe descriptors.
+		InputStream in = is;
+		if (in != null) {
+			try {
+				in.close();
+			} catch (IOException ignored) {
+			}
+		}
+		OutputStream out = os;
+		if (out != null) {
+			try {
+				out.close();
+			} catch (IOException ignored) {
 			}
 		}
 	}

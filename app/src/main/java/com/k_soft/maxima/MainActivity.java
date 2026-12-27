@@ -88,6 +88,7 @@ import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Semaphore;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -106,10 +107,13 @@ public class MainActivity extends AppCompatActivity implements
 	ImageButton enterB;
 	ProgressBar calcProgressBar;
 	WebView webview;
-	InteractiveProcess maximaProcess;
+	volatile InteractiveProcess maximaProcess;
 	private final ExecutorService maximaExecutor = Executors.newSingleThreadExecutor();
 	private static final int SIGINT = 2;
+	// Incremented on every full session restart so stale worker callbacks are ignored.
+	private final AtomicInteger sessionGeneration = new AtomicInteger(0);
 	private volatile boolean isComputing = false;
+	private volatile boolean isRestarting = false;
 	private volatile boolean isExiting = false;
 	private volatile boolean isMaximaReady = false;
 	private volatile boolean isInterruptRequested = false;
@@ -337,7 +341,7 @@ public class MainActivity extends AppCompatActivity implements
 
 		enterB.setOnClickListener(new View.OnClickListener() {
 			public void onClick(View v) {
-				if (isComputing) {
+				if (isComputing || isRestarting) {
 					return;
 				}
 				editText.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN,
@@ -364,10 +368,11 @@ public class MainActivity extends AppCompatActivity implements
 			intent.putExtra("version", mvers.versionString());
 			this.startActivityForResult(intent, 0);
 		} else {
+			final int gen = sessionGeneration.get();
 			new Thread(new Runnable() {
 				@Override
 				public void run() {
-					startMaxima();
+					startMaxima(gen, false, true);
 				}
 			}).start();
 		}
@@ -394,10 +399,11 @@ public class MainActivity extends AppCompatActivity implements
 				/* everything is installed properly. */
 				mvers.saveVersToSharedPrefs(this);
 				saveInstalledAppVersionCode();
+				final int gen = sessionGeneration.get();
 				new Thread(new Runnable() {
 					@Override
 					public void run() {
-						startMaxima();
+						startMaxima(gen, false, true);
 					}
 				}).start();
 			} else {
@@ -549,19 +555,27 @@ public class MainActivity extends AppCompatActivity implements
 		}
 	}
 
-	/** Updates UI state while a Maxima computation is running in the background. */
+	private boolean isSessionActive(int gen) {
+		return !isExiting && gen == sessionGeneration.get();
+	}
+
+	/** Updates UI state while a Maxima computation or session restart is running. */
 	private void setComputing(boolean computing) {
 		isComputing = computing;
 		if (!computing) {
 			isInterruptRequested = false;
 		}
-		if (enterB != null) {
-			enterB.setEnabled(!computing);
-		}
+		updateInputEnabledState();
 		if (calcProgressBar != null) {
 			calcProgressBar.setVisibility(computing ? View.VISIBLE : View.GONE);
 		}
 		invalidateOptionsMenu();
+	}
+
+	private void updateInputEnabledState() {
+		if (enterB != null) {
+			enterB.setEnabled(!isComputing && !isRestarting);
+		}
 	}
 
 	private void applyWebViewTheme() {
@@ -612,14 +626,15 @@ public class MainActivity extends AppCompatActivity implements
 			qepcad.destroyForcibly();
 		}
 		// A new activity starts its own Maxima; do not leave this one running.
-		if (maximaProcess != null) {
-			maximaProcess.destroyForcibly();
+		InteractiveProcess proc = maximaProcess;
+		if (proc != null) {
+			proc.destroyForcibly();
 		}
 		maximaExecutor.shutdownNow();
 		super.onDestroy();
 	}
 
-	private void startMaxima() {
+	private void startMaxima(final int gen, final boolean clearArtifacts, final boolean reloadPage) {
 		try {
 			sem.acquire();
 		} catch (InterruptedException e1) {
@@ -627,18 +642,31 @@ public class MainActivity extends AppCompatActivity implements
 			return;
 		}
 		try {
-			runOnUiThread(new Runnable() {
-				@Override
-				public void run() {
-					webview.loadUrl(maximaURL);
-				}
-			});
+			if (!isSessionActive(gen)) {
+				return;
+			}
+			if (clearArtifacts) {
+				removeTmpFiles();
+				deleteTemporaryScripts();
+			}
+			if (reloadPage) {
+				runOnUiThread(new Runnable() {
+					@Override
+					public void run() {
+						if (isSessionActive(gen)) {
+							webview.loadUrl(maximaURL);
+						}
+					}
+				});
+			}
 			if (!(new File(internalDir + "/maxima-" + mvers.versionString()))
 					.exists()) {
 				runOnUiThread(new Runnable() {
 					@Override
 					public void run() {
-						finish();
+						if (isSessionActive(gen)) {
+							finish();
+						}
 					}
 				});
 				return;
@@ -655,36 +683,127 @@ public class MainActivity extends AppCompatActivity implements
 			env.put("GNUPLOT_JS_DIR", internalDir + "/additions/gnuplot/js");
 			// Remove any stale PID file from a previous session before launching Maxima.
 			new File(internalDir, "maxima.pid").delete();
-			maximaProcess = new InteractiveProcess();
+			if (!isSessionActive(gen)) {
+				return;
+			}
+			final InteractiveProcess proc = new InteractiveProcess();
+			maximaProcess = proc;
 			try {
-				maximaProcess.execCommand(list, env, internalDir);
-				String startupPrompt = MaximaText.extractTrailingPrompt(maximaProcess.getProcessResult());
+				proc.execCommand(list, env, internalDir);
+				if (!isSessionActive(gen)) {
+					proc.destroyForcibly();
+					return;
+				}
+				if (proc.isEof()) {
+					runOnUiThread(new Runnable() {
+						@Override
+						public void run() {
+							if (isSessionActive(gen)) {
+								exitMOA();
+							}
+						}
+					});
+					return;
+				}
+				String startupPrompt = MaximaText.extractTrailingPrompt(proc.getProcessResult());
 				if (startupPrompt != null) {
 					lastPrompt = startupPrompt.replace("\\", "\\\\").replace("'", "\\'");
 				}
 				isMaximaReady = true;
+				isRestarting = false;
 				runOnUiThread(new Runnable() {
 					@Override
 					public void run() {
-						if (!isExiting) {
+						if (isSessionActive(gen)) {
+							updateInputEnabledState();
 							invalidateOptionsMenu();
 						}
 					}
 				});
 			} catch (Exception e) {
-				if (!isExiting) {
+				if (isSessionActive(gen)) {
 					runOnUiThread(new Runnable() {
 						@Override
 						public void run() {
-							exitMOA();
+							if (isSessionActive(gen)) {
+								exitMOA();
+							}
+						}
+					});
+				}
+			} finally {
+				proc.clearStringBuilder();
+				if (isSessionActive(gen) && isRestarting) {
+					isRestarting = false;
+					runOnUiThread(new Runnable() {
+						@Override
+						public void run() {
+							if (isSessionActive(gen)) {
+								updateInputEnabledState();
+								invalidateOptionsMenu();
+							}
 						}
 					});
 				}
 			}
-			maximaProcess.clearStringBuilder();
 		} finally {
 			sem.release();
 		}
+	}
+
+	/**
+	 * Forcibly terminates the current Maxima (and QEPCAD) process, resets the UI
+	 * to its initial state, removes temporary plot/session files, and boots a
+	 * brand-new Maxima process. Works both when idle and during active computation.
+	 */
+	private void restartSession() {
+		if (isRestarting || isExiting || (!isMaximaReady && !isComputing)) {
+			return;
+		}
+		final int newGen = sessionGeneration.incrementAndGet();
+		final InteractiveProcess oldMaxima = maximaProcess;
+		final InteractiveProcess oldQepcad = activeQepcadProcess;
+		maximaProcess = null;
+		activeQepcadProcess = null;
+
+		isRestarting = true;
+		isMaximaReady = false;
+		isInterruptRequested = false;
+		inited = false;
+		mcmdArray = null;
+		mcmdArrayIndex = 0;
+		lastPrompt = "(%i1) ";
+		appliedCssWidth = -1;
+		contentCssWidth = 0f;
+		contentCssHeight = 0f;
+		lastStableScrollY = 0;
+		setComputing(false);
+
+		if (editText != null) {
+			clearPendingSelectAll();
+			editText.dismissDropDown();
+			editText.setText("");
+		}
+		if (webview != null) {
+			webview.removeCallbacks(relayoutAfterZoom);
+			webview.removeCallbacks(scrollToEndRunnable);
+			webview.stopLoading();
+			webview.scrollTo(0, 0);
+			webview.loadUrl(maximaURL);
+		}
+
+		new Thread(new Runnable() {
+			@Override
+			public void run() {
+				if (oldQepcad != null) {
+					oldQepcad.destroyForcibly();
+				}
+				if (oldMaxima != null) {
+					oldMaxima.destroyForcibly();
+				}
+				startMaxima(newGen, true, false);
+			}
+		}).start();
 	}
 
 	private void copyExample(String mcmd) {
@@ -741,31 +860,44 @@ public class MainActivity extends AppCompatActivity implements
 
 	@JavascriptInterface
 	public void reuseOutput(String oNumStr) {
-		if (oNumStr.equals("nolabel") || isComputing || isExiting || maximaProcess == null) {
+		if (oNumStr.equals("nolabel") || isComputing || isRestarting || isExiting) {
 			return;
 		}
 		// Avoid interleaving commands on Maxima stdin/stdout while another operation holds the lock.
 		if (!sem.tryAcquire()) {
 			return;
 		}
+		final int gen = sessionGeneration.get();
+		final InteractiveProcess proc = maximaProcess;
 		String resString;
 		try {
-			String olabel="$%"+oNumStr;
-			String cmdstr=":lisp ($printf nil \"$$$$$$ R0 ~a $$$$$$\" "+olabel+")";
-			maximaProcess.maximaCmd(cmdstr + "\n");
-			if (exitIfMaximaExited()) {
+			if (!isSessionActive(gen) || isRestarting || proc == null) {
 				return;
 			}
-			resString = maximaProcess.getProcessResult();
-			maximaProcess.clearStringBuilder();
+			String olabel="$%"+oNumStr;
+			String cmdstr=":lisp ($printf nil \"$$$$$$ R0 ~a $$$$$$\" "+olabel+")";
+			proc.maximaCmd(cmdstr + "\n");
+			if (exitIfMaximaExited(proc, gen)) {
+				return;
+			}
+			resString = proc.getProcessResult();
+			proc.clearStringBuilder();
 		} catch (IOException e) {
-			if (!isExiting) {
-				runOnUiThread(new Runnable() {@Override public void run() { exitMOA(); }});
+			if (isSessionActive(gen)) {
+				runOnUiThread(new Runnable() {@Override public void run() {
+					if (isSessionActive(gen)) {
+						exitMOA();
+					}
+				}});
 			}
 			return;
 		} catch (Exception e) {
-			if (!isExiting) {
-				runOnUiThread(new Runnable() {@Override public void run() { exitMOA(); }});
+			if (isSessionActive(gen)) {
+				runOnUiThread(new Runnable() {@Override public void run() {
+					if (isSessionActive(gen)) {
+						exitMOA();
+					}
+				}});
 			}
 			return;
 		} finally {
@@ -778,6 +910,9 @@ public class MainActivity extends AppCompatActivity implements
 			runOnUiThread(new Runnable() {
 				@Override
 				public void run() {
+					if (isRestarting || !isSessionActive(gen)) {
+						return;
+					}
 					clearPendingSelectAll();
 					editText.setText(oText);
 					// Return focus from WebView to editText so the IME keeps editText's inputType (including the number row).
@@ -931,8 +1066,8 @@ public class MainActivity extends AppCompatActivity implements
 	}
 
 	public boolean onEditorAction(TextView textView, int id, KeyEvent keyEvent) {
-		if (isComputing || isExiting) {
-			// Ignore keyboard Enter/Send while a calculation is already running.
+		if (isComputing || isRestarting || isExiting) {
+			// Ignore keyboard Enter/Send while a calculation or restart is running.
 			return true;
 		}
 		if (keyEvent != null && keyEvent.getAction() != KeyEvent.ACTION_UP) {
@@ -983,7 +1118,7 @@ public class MainActivity extends AppCompatActivity implements
 	 * When {@code fromInputField} is false, the input field is left untouched.
 	 */
 	private void submitCommand(final String rawInput, final boolean fromInputField) {
-		if (isComputing || isExiting || (!fromInputField && !isMaximaReady)) {
+		if (isComputing || isRestarting || isExiting || (!fromInputField && !isMaximaReady)) {
 			return;
 		}
 		if (!inited) {
@@ -1015,6 +1150,7 @@ public class MainActivity extends AppCompatActivity implements
 		if (commands.isEmpty()) {
 			return;
 		}
+		final int gen = sessionGeneration.get();
 		isInterruptRequested = false;
 		setComputing(true);
 		webview.loadUrl("javascript:window.UpdateInput('"
@@ -1023,7 +1159,7 @@ public class MainActivity extends AppCompatActivity implements
 		maximaExecutor.execute(new Runnable() {
 			@Override
 			public void run() {
-				executeMaximaCommands(commands, fromInputField ? rawInput : null);
+				executeMaximaCommands(commands, fromInputField ? rawInput : null, gen);
 			}
 		});
 	}
@@ -1044,7 +1180,7 @@ public class MainActivity extends AppCompatActivity implements
 
 	/** Softly interrupts the running Maxima computation (or aborts QEPCAD). */
 	private void interruptComputation() {
-		if (!isComputing || isExiting || isInterruptRequested) {
+		if (!isComputing || isRestarting || isExiting || isInterruptRequested) {
 			return;
 		}
 		InteractiveProcess qepcad = activeQepcadProcess;
@@ -1069,17 +1205,18 @@ public class MainActivity extends AppCompatActivity implements
 	 * waiting for each command's 0x04 prompt marker before sending the next so
 	 * Maxima's responses cannot shift behind subsequent inputs.
 	 */
-	private void executeMaximaCommands(final List<String> commands, final String rawInput) {
+	private void executeMaximaCommands(final List<String> commands, final String rawInput, final int gen) {
 		boolean acquired = false;
 		try {
 			sem.acquire();
 			acquired = true;
-			if (isExiting || maximaProcess == null) {
+			final InteractiveProcess proc = maximaProcess;
+			if (!isSessionActive(gen) || proc == null) {
 				return;
 			}
 			removeTmpFiles();
 			for (int idx = 0; idx < commands.size(); idx++) {
-				if (isExiting || isInterruptRequested) {
+				if (!isSessionActive(gen) || isInterruptRequested) {
 					break;
 				}
 				final String cmdstr = commands.get(idx);
@@ -1088,30 +1225,30 @@ public class MainActivity extends AppCompatActivity implements
 					runOnUiThread(new Runnable() {
 						@Override
 						public void run() {
-							if (!isExiting && webview != null) {
+							if (isSessionActive(gen) && webview != null) {
 								webview.loadUrl("javascript:window.UpdateInput('" + echoed + "<br>')");
 							}
 						}
 					});
 				}
-				maximaProcess.maximaCmd(cmdstr + "\n");
-				if (isExiting || exitIfMaximaExited()) {
+				proc.maximaCmd(cmdstr + "\n");
+				if (exitIfMaximaExited(proc, gen)) {
 					return;
 				}
-				String resString = maximaProcess.getProcessResult();
-				maximaProcess.clearStringBuilder();
+				String resString = proc.getProcessResult();
+				proc.clearStringBuilder();
 
-				while (!maximaProcess.isEof() && isStartQepcadString(resString)) {
-					if (isExiting) {
+				while (!proc.isEof() && isStartQepcadString(resString, gen)) {
+					if (!isSessionActive(gen)) {
 						return;
 					}
 					if (isInterruptRequested) {
 						try {
-							maximaProcess.maximaCmd("qepcad aborted\n");
+							proc.maximaCmd("qepcad aborted\n");
 						} catch (Exception e) {
 						}
-						resString = maximaProcess.getProcessResult();
-						maximaProcess.clearStringBuilder();
+						resString = proc.getProcessResult();
+						proc.clearStringBuilder();
 						break;
 					}
 					List<String> list = new ArrayList<String>();
@@ -1125,47 +1262,58 @@ public class MainActivity extends AppCompatActivity implements
 					list.add(internalDir + "/additions/qepcad");
 					InteractiveProcess qepcadcom = new InteractiveProcess();
 					activeQepcadProcess = qepcadcom;
+					if (!isSessionActive(gen)) {
+						if (activeQepcadProcess == qepcadcom) {
+							activeQepcadProcess = null;
+						}
+						qepcadcom.destroyForcibly();
+						return;
+					}
 					if (isInterruptRequested) {
-						activeQepcadProcess = null;
+						if (activeQepcadProcess == qepcadcom) {
+							activeQepcadProcess = null;
+						}
 						try {
-							maximaProcess.maximaCmd("qepcad aborted\n");
+							proc.maximaCmd("qepcad aborted\n");
 						} catch (Exception e) {
 						}
-						resString = maximaProcess.getProcessResult();
-						maximaProcess.clearStringBuilder();
+						resString = proc.getProcessResult();
+						proc.clearStringBuilder();
 						break;
 					}
 					try {
 						qepcadcom.execCommand(list);
 					} catch (Exception e) {
 					} finally {
-						activeQepcadProcess = null;
+						if (activeQepcadProcess == qepcadcom) {
+							activeQepcadProcess = null;
+						}
 					}
-					if (isExiting) {
+					if (!isSessionActive(gen)) {
 						return;
 					}
 					boolean aborted = isInterruptRequested;
 					try {
-						maximaProcess.maximaCmd(aborted ? "qepcad aborted\n" : "qepcad finished\n");
+						proc.maximaCmd(aborted ? "qepcad aborted\n" : "qepcad finished\n");
 					} catch (Exception e) {
 					}
-					resString = maximaProcess.getProcessResult();
-					maximaProcess.clearStringBuilder();
+					resString = proc.getProcessResult();
+					proc.clearStringBuilder();
 					if (aborted) {
 						break;
 					}
 				}
-				if (isExiting || exitIfMaximaExited()) {
+				if (exitIfMaximaExited(proc, gen)) {
 					return;
 				}
-				String trailingPrompt = displayMaximaCmdResults(resString);
+				String trailingPrompt = displayMaximaCmdResults(resString, gen);
 				// Stop on interactive prompts (e.g. asksign/read) or interrupts instead
 				// of feeding the next queued command as the answer.
 				if (idx < commands.size() - 1 && (isInterruptRequested || trailingPrompt == null)) {
 					break;
 				}
 			}
-			if (isExiting) {
+			if (!isSessionActive(gen)) {
 				return;
 			}
 			// Maxima runs gnuplot itself; a plot command leaves maxout.html.
@@ -1173,7 +1321,7 @@ public class MainActivity extends AppCompatActivity implements
 				runOnUiThread(new Runnable() {
 					@Override
 					public void run() {
-						if (!isExiting && !isFinishing() && !isDestroyed()) {
+						if (isSessionActive(gen) && !isFinishing() && !isDestroyed()) {
 							showGraph();
 						}
 					}
@@ -1182,20 +1330,24 @@ public class MainActivity extends AppCompatActivity implements
 		} catch (InterruptedException e) {
 			Thread.currentThread().interrupt();
 		} catch (IOException e) {
-			if (!isExiting) {
+			if (isSessionActive(gen)) {
 				runOnUiThread(new Runnable() {
 					@Override
 					public void run() {
-						exitMOA();
+						if (isSessionActive(gen)) {
+							exitMOA();
+						}
 					}
 				});
 			}
 		} catch (Exception e) {
-			if (!isExiting) {
+			if (isSessionActive(gen)) {
 				runOnUiThread(new Runnable() {
 					@Override
 					public void run() {
-						exitMOA();
+						if (isSessionActive(gen)) {
+							exitMOA();
+						}
 					}
 				});
 			}
@@ -1206,7 +1358,7 @@ public class MainActivity extends AppCompatActivity implements
 			runOnUiThread(new Runnable() {
 				@Override
 				public void run() {
-					if (!isExiting) {
+					if (isSessionActive(gen)) {
 						setComputing(false);
 						// Select all only for commands typed in the input field that have not been edited since.
 						selectAllOrDefer(rawInput);
@@ -1216,7 +1368,7 @@ public class MainActivity extends AppCompatActivity implements
 		}
 	}
 
-	private boolean isStartQepcadString(String res) {
+	private boolean isStartQepcadString(String res, int gen) {
 		int i = res.indexOf("start qepcad");
 		if (i < 0) {
 			return false;
@@ -1224,7 +1376,7 @@ public class MainActivity extends AppCompatActivity implements
 			return true;
 		} else {
 			// i>0
-			displayMaximaCmdResults(res.substring(0, i));
+			displayMaximaCmdResults(res.substring(0, i), gen);
 			return true;
 		}
 	}
@@ -1234,7 +1386,10 @@ public class MainActivity extends AppCompatActivity implements
 	 * input prompt (e.g. "(%i2) "), or null if Maxima stopped at an interactive
 	 * prompt or EOF.
 	 */
-	private String displayMaximaCmdResults(String resString) {
+	private String displayMaximaCmdResults(String resString, final int gen) {
+		if (!isSessionActive(gen)) {
+			return null;
+		}
 		String trailingPrompt = null;
 		String[] resArray = resString.split("\\$\\$\\$\\$\\$\\$");
 		if (resArray.length > 0 && (resArray.length - 1) % 2 == 0) {
@@ -1250,14 +1405,22 @@ public class MainActivity extends AppCompatActivity implements
 				if (resArray[i].isEmpty())
 					continue;
 				final String htmlStr = MaximaText.substitute(resArray[i], "\n", "<br>");
-				runOnUiThread(new Runnable() {@Override public void run() {webview.loadUrl("javascript:window.UpdateText('" + htmlStr + "')");}});
+				runOnUiThread(new Runnable() {@Override public void run() {
+					if (isSessionActive(gen) && webview != null) {
+						webview.loadUrl("javascript:window.UpdateText('" + htmlStr + "')");
+					}
+				}});
 			} else {
 				/* tex commands, as we are inside of $$$$$$...$$$$$$ */
 				String texStr = MaximaText.splitMboxLines(resArray[i]);
 				texStr = MaximaText.substitute(texStr, "\n", " \\\\\\\\ ");
 				texStr = MaximaText.mergeVerbChars(texStr);
 				final String urlstr = "javascript:window.UpdateMath('" + texStr + "')";
-				runOnUiThread(new Runnable() {@Override public void run() {webview.loadUrl(urlstr);}});
+				runOnUiThread(new Runnable() {@Override public void run() {
+					if (isSessionActive(gen) && webview != null) {
+						webview.loadUrl(urlstr);
+					}
+				}});
 			}
 		}
 		return trailingPrompt;
@@ -1313,19 +1476,26 @@ public class MainActivity extends AppCompatActivity implements
 		if (a.exists()) {
 			a.delete();
 		}
+		a = new File(internalDir, "qepcad_output.txt");
+		if (a.exists()) {
+			a.delete();
+		}
 	}
 
-	/** Closes the app if Maxima has exited (EOF on stdout); returns true when handled. */
-	private boolean exitIfMaximaExited() {
-		if (maximaProcess != null && maximaProcess.isEof()) {
-			if (!isExiting) {
-				runOnUiThread(new Runnable() {
-					@Override
-					public void run() {
+	/** Closes the app if the active Maxima session has exited (EOF on stdout); returns true when handled. */
+	private boolean exitIfMaximaExited(InteractiveProcess proc, final int gen) {
+		if (!isSessionActive(gen)) {
+			return true;
+		}
+		if (proc != null && proc.isEof()) {
+			runOnUiThread(new Runnable() {
+				@Override
+				public void run() {
+					if (isSessionActive(gen)) {
 						exitMOA();
 					}
-				});
-			}
+				}
+			});
 			return true;
 		}
 		return false;
@@ -1341,10 +1511,10 @@ public class MainActivity extends AppCompatActivity implements
 		if (qepcad != null) {
 			qepcad.destroyForcibly();
 		}
-		if (maximaProcess != null) {
-			if (!isComputing && !maximaProcess.isEof() && sem.tryAcquire()) {
+		final InteractiveProcess proc = maximaProcess;
+		if (proc != null) {
+			if (!isComputing && !isRestarting && !proc.isEof() && sem.tryAcquire()) {
 				// Maxima is idle: ask it to quit cleanly off the UI thread, then destroy as a fallback.
-				final InteractiveProcess proc = maximaProcess;
 				new Thread(new Runnable() {
 					@Override
 					public void run() {
@@ -1359,7 +1529,7 @@ public class MainActivity extends AppCompatActivity implements
 				}).start();
 			} else {
 				// Kill an active or starting Maxima process immediately so Quit never blocks the UI.
-				maximaProcess.destroyForcibly();
+				proc.destroyForcibly();
 			}
 		}
 		maximaExecutor.shutdownNow();
@@ -1430,8 +1600,8 @@ public class MainActivity extends AppCompatActivity implements
 
 	@Override
 	public boolean onPrepareOptionsMenu(Menu menu) {
-		// Disable menu commands that interact with Maxima while a calculation is in progress.
-		boolean idle = !isComputing;
+		// Disable menu commands that interact with Maxima while a calculation or restart is in progress.
+		boolean idle = !isComputing && !isRestarting;
 		int[] maximaMenuIds = { R.id.session, R.id.save, R.id.restore, R.id.playback };
 		for (int id : maximaMenuIds) {
 			MenuItem item = menu.findItem(id);
@@ -1439,9 +1609,17 @@ public class MainActivity extends AppCompatActivity implements
 				item.setEnabled(idle);
 			}
 		}
+		MenuItem graphItem = menu.findItem(R.id.graph);
+		if (graphItem != null) {
+			graphItem.setEnabled(!isRestarting && !isExiting);
+		}
 		MenuItem nextExampleItem = menu.findItem(R.id.nextexample);
 		if (nextExampleItem != null) {
 			nextExampleItem.setEnabled(hasNextExample());
+		}
+		MenuItem newSessionItem = menu.findItem(R.id.action_new_session);
+		if (newSessionItem != null) {
+			newSessionItem.setEnabled((isMaximaReady || isComputing) && !isRestarting && !isExiting);
 		}
 		MenuItem actionItem = menu.findItem(R.id.action_reset_or_stop);
 		if (actionItem != null) {
@@ -1452,7 +1630,7 @@ public class MainActivity extends AppCompatActivity implements
 			} else {
 				actionItem.setIcon(R.drawable.ic_reset);
 				actionItem.setTitle(R.string.menu_reset_session);
-				actionItem.setEnabled(isMaximaReady && !isExiting);
+				actionItem.setEnabled(isMaximaReady && !isRestarting && !isExiting);
 			}
 		}
 		return super.onPrepareOptionsMenu(menu);
@@ -1461,7 +1639,10 @@ public class MainActivity extends AppCompatActivity implements
 	@Override
 	public boolean onOptionsItemSelected(MenuItem item) {
 		int itemId = item.getItemId();
-		if (itemId == R.id.action_reset_or_stop) {
+		if (itemId == R.id.action_new_session) {
+			restartSession();
+			return true;
+		} else if (itemId == R.id.action_reset_or_stop) {
 			if (isComputing) {
 				interruptComputation();
 			} else {
@@ -1503,7 +1684,7 @@ public class MainActivity extends AppCompatActivity implements
 	}
 
 	private void sessionMenu(String cmd) {
-		if (isComputing) {
+		if (isComputing || isRestarting) {
 			return;
 		}
 		editText.setText(cmd);
