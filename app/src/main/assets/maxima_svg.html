@@ -23,6 +23,10 @@ under test directory. The name of the file is sample-dynamic-2.html -->
   }
 </style>
 <script>
+  var initialDisplayOverflow = 'linebreak';
+  if (window.MOA && window.MOA.getDisplayOverflow) {
+    initialDisplayOverflow = window.MOA.getDisplayOverflow() === 'scroll' ? 'scroll' : 'linebreak';
+  }
   window.MathJax = {
     loader: {
       paths: {
@@ -54,7 +58,7 @@ under test directory. The name of the file is sample-dynamic-2.html -->
     },
     output: {
       font: 'mathjax-newcm',
-      displayOverflow: 'linebreak',
+      displayOverflow: initialDisplayOverflow,
       linebreaks: {
         inline: true,
         width: '100%',
@@ -88,21 +92,42 @@ under test directory. The name of the file is sample-dynamic-2.html -->
 			return Promise.resolve();
 		}
 
+		function rerenderDocument() {
+			var doc = MathJax.startup && MathJax.startup.document;
+			if (doc && doc.rerenderPromise) {
+				var metricsState = (MathJax._ && MathJax._.core && MathJax._.core.MathItem && MathJax._.core.MathItem.STATE)
+					? MathJax._.core.MathItem.STATE.METRICS
+					: 110;
+				return doc.rerenderPromise(metricsState);
+			}
+			if (window.MathJax && MathJax.typesetPromise) {
+				var mathlist = document.getElementById("MathList");
+				return MathJax.typesetPromise(mathlist ? [mathlist] : undefined);
+			}
+		}
 		/* Re-measure container widths and re-wrap rendered formulas after zoom changes. */
 		window.RerenderMath = function() {
 			enqueue(function() {
+				return whenMathJaxReady().then(rerenderDocument);
+			});
+		};
+		/* Update MathJax displayOverflow ("linebreak" or "scroll") and re-render existing formulas. */
+		window.SetDisplayOverflow = function(mode) {
+			var normalized = (mode === 'scroll') ? 'scroll' : 'linebreak';
+			if (window.MathJax && window.MathJax.output) {
+				window.MathJax.output.displayOverflow = normalized;
+			}
+			enqueue(function() {
 				return whenMathJaxReady().then(function() {
 					var doc = MathJax.startup && MathJax.startup.document;
-					if (doc && doc.rerenderPromise) {
-						var metricsState = (MathJax._ && MathJax._.core && MathJax._.core.MathItem && MathJax._.core.MathItem.STATE)
-							? MathJax._.core.MathItem.STATE.METRICS
-							: 110;
-						return doc.rerenderPromise(metricsState);
+					if (!doc || !doc.outputJax || !doc.outputJax.options) {
+						return;
 					}
-					if (window.MathJax && MathJax.typesetPromise) {
-						var mathlist = document.getElementById("MathList");
-						return MathJax.typesetPromise(mathlist ? [mathlist] : undefined);
+					if (doc.outputJax.options.displayOverflow === normalized) {
+						return;
 					}
+					doc.outputJax.options.displayOverflow = normalized;
+					return rerenderDocument();
 				});
 			});
 		};

@@ -123,6 +123,9 @@ public class MainActivity extends AppCompatActivity implements
 	MaximaVersion mvers = new MaximaVersion(5, 50, 0);
 	private static final int READ_REQUEST_CODE = 42;
 	private static final long SCRIPT_FILE_MAX_SIZE = 10000000L;
+	private static final String PREF_DISPLAY_OVERFLOW = "displayOverflow";
+	private static final String DISPLAY_OVERFLOW_LINEBREAK = "linebreak";
+	private static final String DISPLAY_OVERFLOW_SCROLL = "scroll";
 	private Boolean appliedDarkMode = null;
 	/* Pending command text to select once the user taps editText and opens the keyboard. */
 	private String pendingSelectAllText = null;
@@ -229,6 +232,7 @@ public class MainActivity extends AppCompatActivity implements
 						"if (window.ChangeExpSize) window.ChangeExpSize(" + outputSize + ");",
 						null);
 				applyWebViewTheme();
+				applyDisplayOverflow(false);
 			}
 		});
 		float sc = settings.getFloat("maxima main scale", 1.75f);
@@ -439,6 +443,9 @@ public class MainActivity extends AppCompatActivity implements
 					"if (window.ChangeExpSize) window.ChangeExpSize(" + outputSize + ");",
 					null);
 		}
+		if (changedSettings.contains(PREF_DISPLAY_OVERFLOW)) {
+			applyDisplayOverflow(true);
+		}
 		if (changedSettings.contains(ThemeHelper.PREF_KEY)) {
 			applyThemeToViews();
 		}
@@ -448,6 +455,16 @@ public class MainActivity extends AppCompatActivity implements
 	@JavascriptInterface
 	public boolean isDarkMode() {
 		return ThemeHelper.isDarkMode(this);
+	}
+
+	/** Exposes the displayOverflow preference ("linebreak" or "scroll") to maxima_svg.html. */
+	@JavascriptInterface
+	public String getDisplayOverflow() {
+		SharedPreferences settings = PreferenceManager.getDefaultSharedPreferences(this);
+		return DISPLAY_OVERFLOW_SCROLL.equals(
+				settings.getString(PREF_DISPLAY_OVERFLOW, DISPLAY_OVERFLOW_LINEBREAK))
+				? DISPLAY_OVERFLOW_SCROLL
+				: DISPLAY_OVERFLOW_LINEBREAK;
 	}
 
 	/** Exposes BuildConfig.VERSION_NAME to maxima_svg.html so the banner stays synced with build.gradle.kts. */
@@ -561,6 +578,32 @@ public class MainActivity extends AppCompatActivity implements
 			webview.evaluateJavascript(
 					"if (window.SetDarkMode) window.SetDarkMode(" + ThemeHelper.isDarkMode(this) + ");",
 					null);
+		}
+	}
+
+	private void applyDisplayOverflow(boolean rerender) {
+		if (webview != null) {
+			String mode = getDisplayOverflow();
+			webview.evaluateJavascript(
+					"if (window.SetDisplayOverflow) window.SetDisplayOverflow('" + mode + "');",
+					null);
+			if (rerender) {
+				// Re-measure content size after MathJax re-renders existing formulas.
+				final Runnable remeasure = new Runnable() {
+					@Override
+					public void run() {
+						refreshContentSize(new Runnable() {
+							@Override
+							public void run() {
+								clampWebViewScroll();
+							}
+						});
+					}
+				};
+				webview.postDelayed(remeasure, 150);
+				webview.postDelayed(remeasure, 600);
+				webview.postDelayed(remeasure, 2000);
+			}
 		}
 	}
 

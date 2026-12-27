@@ -37,6 +37,13 @@
         app:previewMode="formula"
         app:sizeUnit="px" />
     <ListPreference
+        android:defaultValue="linebreak"
+        android:entries="@array/displayOverflowModes"
+        android:entryValues="@array/displayOverflowValues"
+        android:key="displayOverflow"
+        android:summary="%s"
+        android:title="@string/pref_display_overflow_title" />
+    <ListPreference
         android:defaultValue="system"
         android:entries="@array/themeModes"
         android:entryValues="@array/themeModeValues"

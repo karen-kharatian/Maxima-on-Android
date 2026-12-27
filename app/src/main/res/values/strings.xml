@@ -18,6 +18,15 @@
     </string-array>
 
 
+    <string-array name="displayOverflowModes">
+        <item>Line break</item>
+        <item>Scroll</item>
+    </string-array>
+    <string-array name="displayOverflowValues">
+        <item>linebreak</item>
+        <item>scroll</item>
+    </string-array>
+
     <string-array name="themeModes">
         <item>System default</item>
         <item>Light</item>
@@ -61,6 +70,7 @@
     <string name="pref_autocompletion_title">Use autocompletion</string>
     <string name="pref_autocompletion_summary">Suggest Maxima commands while typing</string>
     <string name="pref_manual_language_title">Manual language</string>
+    <string name="pref_display_overflow_title">Display overflow</string>
     <string name="pref_theme_title">Theme</string>
     <string name="pref_input_font_size_title">Command input text size</string>
     <string name="pref_output_font_size_title">Result formula font size</string>
