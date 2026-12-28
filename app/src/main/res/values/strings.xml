@@ -53,10 +53,7 @@
     <string name="menu_load_script">Load script file</string>
     <string name="menu_manual">Manual</string>
     <string name="menu_quit">Quit</string>
-    <string name="menu_session">Session</string>
-    <string name="menu_session_save">Save</string>
-    <string name="menu_session_restore">Restore</string>
-    <string name="menu_session_playback">Playback</string>
+    <string name="menu_sessions">Sessions</string>
     <string name="menu_preference">Preferences</string>
     <string name="menu_next_sample">Next example</string>
     <string name="menu_new_session">New session</string>
@@ -77,4 +74,23 @@
     <string name="pref_font_size_default_format">Default\n(%1$d %2$s)</string>
     <string name="pref_font_size_preview_label">Preview</string>
     <string name="pref_font_size_preview_input">integrate(sin(x)^2, x);</string>
+    <string name="sessions_add">Add</string>
+    <string name="sessions_add_title">Save session</string>
+    <string name="sessions_rename_title">Rename session</string>
+    <string name="sessions_rename">Rename</string>
+    <string name="sessions_delete_title">Delete session</string>
+    <string name="sessions_delete_message">Are you sure you want to delete this session?</string>
+    <string name="sessions_delete">Delete</string>
+    <string name="sessions_name_hint">Session name (optional)</string>
+    <string name="sessions_untitled">Untitled session</string>
+    <string name="sessions_empty">No saved sessions yet.\nTap + to save the current session.</string>
+    <string name="sessions_with_graph">%1$s · Graph</string>
+    <string name="sessions_save_failed">Could not save session.</string>
+    <string name="sessions_load_failed">Could not load session.</string>
+    <string name="sessions_unavailable">Maxima is not ready to save a session.</string>
+    <string name="sessions_move_up">Move up</string>
+    <string name="sessions_move_down">Move down</string>
+    <string name="sessions_action_load">Load session</string>
+    <string name="sessions_action_rename">Rename session</string>
+    <string name="sessions_action_delete">Delete session</string>
 </resources>

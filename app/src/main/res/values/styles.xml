@@ -4,6 +4,10 @@
     <color name="primary">#2979ff</color>
     <color name="primaryDark">#304ffe</color>
     <color name="accent">#4ebffa</color>
+    <color name="session_card_bg">#FFFFFF</color>
+    <color name="session_card_stroke">#E0E0E0</color>
+    <color name="session_action_delete">#D32F2F</color>
+    <color name="session_action_load">#2979FF</color>
 
     <style name="MOAPopupThemeLight" parent="ThemeOverlay.AppCompat.Light">
         <item name="colorBackgroundFloating">#FFFFFF</item>

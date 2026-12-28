@@ -330,6 +330,17 @@ under test directory. The name of the file is sample-dynamic-2.html -->
 			});
 			enqueue(function() { window.scrollToEnd(); });
 		}
+
+		/* Clear the console output sequentially so queued MathJax jobs cannot leak after restore. */
+		window.ClearConsole = function() {
+			enqueue(function() {
+				var mathlist = document.getElementById("MathList");
+				if (mathlist) {
+					mathlist.innerHTML = "";
+				}
+				window.scrollTo(0, 0);
+			});
+		};
 	})();
 </script>
 

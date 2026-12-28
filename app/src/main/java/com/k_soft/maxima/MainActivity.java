@@ -79,6 +79,7 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -110,6 +111,8 @@ public class MainActivity extends AppCompatActivity implements
 	volatile InteractiveProcess maximaProcess;
 	private final ExecutorService maximaExecutor = Executors.newSingleThreadExecutor();
 	private static final int SIGINT = 2;
+	// Active instance reference so SessionsActivity can save directly from the running Maxima process.
+	private static WeakReference<MainActivity> activeInstanceRef = new WeakReference<MainActivity>(null);
 	// Incremented on every full session restart so stale worker callbacks are ignored.
 	private final AtomicInteger sessionGeneration = new AtomicInteger(0);
 	private volatile boolean isComputing = false;
@@ -120,6 +123,12 @@ public class MainActivity extends AppCompatActivity implements
 	private volatile InteractiveProcess activeQepcadProcess = null;
 	// JS-escaped copy of the latest Maxima input prompt (e.g. "(%i1) ").
 	private volatile String lastPrompt = "(%i1) ";
+	private static final String CONSOLE_INPUT = "input";
+	private static final String CONSOLE_TEXT = "text";
+	private static final String CONSOLE_MATH = "math";
+	// Ordered transcript of WebView console events so saved sessions preserve print() and side-effect output.
+	private final Object transcriptLock = new Object();
+	private final List<SessionStore.ConsoleEvent> consoleTranscript = new ArrayList<SessionStore.ConsoleEvent>();
 	File internalDir;
 	MaximaVersion mvers = new MaximaVersion(5, 50, 0);
 	private static final int READ_REQUEST_CODE = 42;
@@ -194,6 +203,7 @@ public class MainActivity extends AppCompatActivity implements
 		setSupportActionBar(toolbar);
 		appliedDarkMode = ThemeHelper.isDarkMode(this);
 		internalDir = this.getFilesDir();
+		activeInstanceRef = new WeakReference<MainActivity>(this);
 
 		webview = findViewById(R.id.webView1);
 		webview.getSettings().setJavaScriptEnabled(true);
@@ -392,6 +402,13 @@ public class MainActivity extends AppCompatActivity implements
 				String mcmd = data.getStringExtra("maxima command");
 				if (mcmd != null) {
 					copyExample(mcmd);
+				}
+			}
+		} else if (SessionsActivity.SENDER.equals(sender)) {
+			if (resultCode == RESULT_OK) {
+				String sessionId = data.getStringExtra(SessionsActivity.EXTRA_SESSION_ID);
+				if (sessionId != null) {
+					loadSavedSession(sessionId);
 				}
 			}
 		} else if (DataInstallerActivity.SENDER.equals(sender)) {
@@ -630,6 +647,9 @@ public class MainActivity extends AppCompatActivity implements
 		if (proc != null) {
 			proc.destroyForcibly();
 		}
+		if (activeInstanceRef.get() == this) {
+			activeInstanceRef.clear();
+		}
 		maximaExecutor.shutdownNow();
 		super.onDestroy();
 	}
@@ -709,6 +729,7 @@ public class MainActivity extends AppCompatActivity implements
 				if (startupPrompt != null) {
 					lastPrompt = startupPrompt.replace("\\", "\\\\").replace("'", "\\'");
 				}
+				seedConsoleTranscriptIfEmpty(gen, lastPrompt);
 				isMaximaReady = true;
 				isRestarting = false;
 				runOnUiThread(new Runnable() {
@@ -773,6 +794,7 @@ public class MainActivity extends AppCompatActivity implements
 		mcmdArray = null;
 		mcmdArrayIndex = 0;
 		lastPrompt = "(%i1) ";
+		clearConsoleTranscript();
 		appliedCssWidth = -1;
 		contentCssWidth = 0f;
 		contentCssHeight = 0f;
@@ -1135,12 +1157,15 @@ public class MainActivity extends AppCompatActivity implements
 		final String unclosedError = MaximaText.findUnclosedInputError(rawInput);
 		if (unclosedError != null) {
 			final String displayInput = MaximaText.trimTrailingWhitespace(rawInput);
-			webview.loadUrl("javascript:window.UpdateInput('"
-					+ MaximaText.escapeForJsInput(displayInput) + "<br>" + "')");
+			final String escapedInput = MaximaText.escapeForJsInput(displayInput) + "<br>";
+			final String errorText = unclosedError + "<br><br>" + lastPrompt;
+			final int currentGen = sessionGeneration.get();
+			recordConsoleEvent(currentGen, CONSOLE_INPUT, escapedInput);
+			recordConsoleEvent(currentGen, CONSOLE_TEXT, errorText);
+			webview.loadUrl("javascript:window.UpdateInput('" + escapedInput + "')");
 			// Echo the current prompt directly so the next command starts on a fresh %iN line
 			// without triggering Maxima-only side effects in displayMaximaCmdResults.
-			webview.loadUrl("javascript:window.UpdateText('"
-					+ unclosedError + "<br><br>" + lastPrompt + "')");
+			webview.loadUrl("javascript:window.UpdateText('" + errorText + "')");
 			if (fromInputField) {
 				selectAllOrDefer(rawInput);
 			}
@@ -1153,8 +1178,9 @@ public class MainActivity extends AppCompatActivity implements
 		final int gen = sessionGeneration.get();
 		isInterruptRequested = false;
 		setComputing(true);
-		webview.loadUrl("javascript:window.UpdateInput('"
-				+ MaximaText.escapeForJsInput(commands.get(0)) + "<br>" + "')");
+		final String firstEchoed = MaximaText.escapeForJsInput(commands.get(0)) + "<br>";
+		recordConsoleEvent(gen, CONSOLE_INPUT, firstEchoed);
+		webview.loadUrl("javascript:window.UpdateInput('" + firstEchoed + "')");
 
 		maximaExecutor.execute(new Runnable() {
 			@Override
@@ -1222,6 +1248,7 @@ public class MainActivity extends AppCompatActivity implements
 				final String cmdstr = commands.get(idx);
 				if (idx > 0) {
 					final String echoed = MaximaText.escapeForJsInput(cmdstr);
+					recordConsoleEvent(gen, CONSOLE_INPUT, echoed + "<br>");
 					runOnUiThread(new Runnable() {
 						@Override
 						public void run() {
@@ -1405,6 +1432,7 @@ public class MainActivity extends AppCompatActivity implements
 				if (resArray[i].isEmpty())
 					continue;
 				final String htmlStr = MaximaText.substitute(resArray[i], "\n", "<br>");
+				recordConsoleEvent(gen, CONSOLE_TEXT, htmlStr);
 				runOnUiThread(new Runnable() {@Override public void run() {
 					if (isSessionActive(gen) && webview != null) {
 						webview.loadUrl("javascript:window.UpdateText('" + htmlStr + "')");
@@ -1415,6 +1443,7 @@ public class MainActivity extends AppCompatActivity implements
 				String texStr = MaximaText.splitMboxLines(resArray[i]);
 				texStr = MaximaText.substitute(texStr, "\n", " \\\\\\\\ ");
 				texStr = MaximaText.mergeVerbChars(texStr);
+				recordConsoleEvent(gen, CONSOLE_MATH, texStr);
 				final String urlstr = "javascript:window.UpdateMath('" + texStr + "')";
 				runOnUiThread(new Runnable() {@Override public void run() {
 					if (isSessionActive(gen) && webview != null) {
@@ -1609,14 +1638,10 @@ public class MainActivity extends AppCompatActivity implements
 
 	@Override
 	public boolean onPrepareOptionsMenu(Menu menu) {
-		// Disable menu commands that interact with Maxima while a calculation or restart is in progress.
-		boolean idle = !isComputing && !isRestarting;
-		int[] maximaMenuIds = { R.id.session, R.id.save, R.id.restore, R.id.playback };
-		for (int id : maximaMenuIds) {
-			MenuItem item = menu.findItem(id);
-			if (item != null) {
-				item.setEnabled(idle);
-			}
+		// Disable Sessions while Maxima is starting, computing, restarting, or exiting.
+		MenuItem sessionsItem = menu.findItem(R.id.sessions);
+		if (sessionsItem != null) {
+			sessionsItem.setEnabled(canManageSessions());
 		}
 		MenuItem graphItem = menu.findItem(R.id.graph);
 		if (graphItem != null) {
@@ -1676,14 +1701,8 @@ public class MainActivity extends AppCompatActivity implements
 		} else if (itemId == R.id.man) {
 			showManual();
 			return true;
-		} else if (itemId == R.id.save) {
-			sessionMenu("ssave();");
-			return true;
-		} else if (itemId == R.id.restore) {
-			sessionMenu("srestore();");
-			return true;
-		} else if (itemId == R.id.playback) {
-			sessionMenu("playback();");
+		} else if (itemId == R.id.sessions) {
+			openSessions();
 			return true;
 		} else if (itemId == R.id.loadscript) {
 			selectScriptFile();
@@ -1692,15 +1711,345 @@ public class MainActivity extends AppCompatActivity implements
 		return super.onOptionsItemSelected(item);
 	}
 
-	private void sessionMenu(String cmd) {
-		if (isComputing || isRestarting) {
+	interface SaveSessionCallback {
+		void onComplete(boolean success, boolean hasGraph);
+	}
+
+	static MainActivity getActiveInstance() {
+		return activeInstanceRef.get();
+	}
+
+	boolean canManageSessions() {
+		return isMaximaReady && !isComputing && !isRestarting && !isExiting && maximaProcess != null;
+	}
+
+	private void openSessions() {
+		if (!canManageSessions()) {
 			return;
 		}
-		editText.setText(cmd);
-		editText.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN,
-				KeyEvent.KEYCODE_ENTER));
-		editText.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP,
-				KeyEvent.KEYCODE_ENTER));
+		Intent intent = new Intent(this, SessionsActivity.class);
+		this.startActivityForResult(intent, 0);
+	}
+
+	private void clearConsoleTranscript() {
+		synchronized (transcriptLock) {
+			consoleTranscript.clear();
+		}
+	}
+
+	private void seedConsoleTranscriptIfEmpty(int gen, String prompt) {
+		synchronized (transcriptLock) {
+			if (isSessionActive(gen) && consoleTranscript.isEmpty() && prompt != null && !prompt.isEmpty()) {
+				consoleTranscript.add(new SessionStore.ConsoleEvent(CONSOLE_TEXT, prompt));
+			}
+		}
+	}
+
+	private void recordConsoleEvent(int gen, String type, String value) {
+		if (value == null || value.isEmpty()) {
+			return;
+		}
+		synchronized (transcriptLock) {
+			if (isSessionActive(gen)) {
+				consoleTranscript.add(new SessionStore.ConsoleEvent(type, value));
+			}
+		}
+	}
+
+	private void replaceConsoleTranscript(int gen, List<SessionStore.ConsoleEvent> events) {
+		synchronized (transcriptLock) {
+			if (isSessionActive(gen)) {
+				consoleTranscript.clear();
+				consoleTranscript.addAll(events);
+			}
+		}
+	}
+
+	private List<SessionStore.ConsoleEvent> snapshotConsoleTranscript() {
+		synchronized (transcriptLock) {
+			return new ArrayList<SessionStore.ConsoleEvent>(consoleTranscript);
+		}
+	}
+
+	private void replayConsoleEvents(List<SessionStore.ConsoleEvent> events) {
+		if (webview == null) {
+			return;
+		}
+		for (SessionStore.ConsoleEvent event : events) {
+			if (CONSOLE_INPUT.equals(event.type)) {
+				webview.evaluateJavascript(
+						"if (window.UpdateInput) window.UpdateInput('" + event.value + "');",
+						null);
+			} else if (CONSOLE_TEXT.equals(event.type)) {
+				webview.evaluateJavascript(
+						"if (window.UpdateText) window.UpdateText('" + event.value + "');",
+						null);
+			} else if (CONSOLE_MATH.equals(event.type)) {
+				webview.evaluateJavascript(
+						"if (window.UpdateMath) window.UpdateMath('" + event.value + "');",
+						null);
+			}
+		}
+	}
+
+	private static String escapeLispString(String value) {
+		return value.replace("\\", "\\\\").replace("\"", "\\\"");
+	}
+
+	/**
+	 * Saves the current Maxima state (all labels, definitions, and linenum),
+	 * the console transcript snapshot, and the latest Graph output (maxout.html)
+	 * without modifying the console or input field.
+	 */
+	void saveCurrentSession(final File stateFile, final File consoleFile,
+			final File savedGraphFile, final SaveSessionCallback callback) {
+		if (!canManageSessions()) {
+			callback.onComplete(false, false);
+			return;
+		}
+		final int gen = sessionGeneration.get();
+		setComputing(true);
+		maximaExecutor.execute(new Runnable() {
+			@Override
+			public void run() {
+				boolean acquired = false;
+				boolean success = false;
+				boolean copiedGraph = false;
+				try {
+					sem.acquire();
+					acquired = true;
+					final InteractiveProcess proc = maximaProcess;
+					if (!isSessionActive(gen) || proc == null) {
+						return;
+					}
+					String escapedPath = escapeLispString(stateFile.getAbsolutePath());
+					// Use :lisp (not :lisp-quiet) because :lisp-quiet clears *mread-prompt*
+					// and suppresses the 0x04 prompt marker that maximaCmd() waits for.
+					// Returning (values) avoids printing an extra Lisp result.
+					String saveCmd = ":lisp (progn (setq *need-prompt* t) "
+							+ "(let ((moa-ok nil)) "
+							+ "(catch 'macsyma-quit "
+							+ "(handler-case "
+							+ "(progn "
+							+ "(meval '(($save) \"" + escapedPath + "\" $all ((mequal) $linenum $linenum))) "
+							+ "(setq moa-ok t)) "
+							+ "(error (e) (format t \"MOA_SAVE_ERR ~A~%\" e)))) "
+							+ "(format t \"~A~%\" (if moa-ok \"MOA_SAVE_OK\" \"MOA_SAVE_ERR\")) "
+							+ "(force-output)) (values))\n";
+					proc.maximaCmd(saveCmd);
+					if (exitIfMaximaExited(proc, gen)) {
+						return;
+					}
+					String resString = proc.getProcessResult();
+					proc.clearStringBuilder();
+					if (resString.contains("MOA_SAVE_OK")
+							&& stateFile.isFile() && stateFile.length() > 0) {
+						List<SessionStore.ConsoleEvent> transcriptSnapshot = snapshotConsoleTranscript();
+						if (SessionStore.writeConsoleEvents(consoleFile, transcriptSnapshot)) {
+							success = true;
+						} else {
+							Log.e("MoA", "Failed to save console transcript for session");
+						}
+					}
+					if (success) {
+						if (hasGraph()) {
+							try {
+								SessionStore.copyFile(graphFile(), savedGraphFile);
+								copiedGraph = savedGraphFile.isFile() && savedGraphFile.length() > 0;
+							} catch (IOException e) {
+								Log.w("MoA", "Could not copy graph file for session", e);
+								savedGraphFile.delete();
+							}
+						}
+					}
+				} catch (InterruptedException e) {
+					Thread.currentThread().interrupt();
+				} catch (Exception e) {
+					Log.e("MoA", "Failed to save session", e);
+				} finally {
+					if (acquired) {
+						sem.release();
+					}
+					final boolean finalSuccess = success;
+					final boolean finalGraph = copiedGraph;
+					runOnUiThread(new Runnable() {
+						@Override
+						public void run() {
+							if (isSessionActive(gen)) {
+								setComputing(false);
+							}
+							callback.onComplete(finalSuccess, finalGraph);
+						}
+					});
+				}
+			}
+		});
+	}
+
+	/**
+	 * Replaces the active Maxima state, graph output, and console display with
+	 * the selected saved session while leaving the input field untouched.
+	 */
+	private void loadSavedSession(final String sessionId) {
+		if (!canManageSessions()) {
+			Toast.makeText(this, R.string.sessions_load_failed, Toast.LENGTH_SHORT).show();
+			return;
+		}
+		final SessionStore store = new SessionStore(internalDir);
+		final SessionStore.SessionEntry entry = store.findById(sessionId);
+		if (entry == null) {
+			Toast.makeText(this, R.string.sessions_load_failed, Toast.LENGTH_SHORT).show();
+			return;
+		}
+		final File stateFile = store.getStateFile(entry.id);
+		final File consoleFile = store.getConsoleFile(entry.id);
+		if (!stateFile.isFile() || stateFile.length() == 0
+				|| !consoleFile.isFile() || consoleFile.length() == 0) {
+			Toast.makeText(this, R.string.sessions_load_failed, Toast.LENGTH_SHORT).show();
+			return;
+		}
+		// Validate console transcript before wiping the active Maxima session.
+		final List<SessionStore.ConsoleEvent> restoredEvents =
+				SessionStore.readConsoleEvents(consoleFile);
+		if (restoredEvents == null) {
+			Toast.makeText(this, R.string.sessions_load_failed, Toast.LENGTH_SHORT).show();
+			return;
+		}
+		final int gen = sessionGeneration.get();
+		isInterruptRequested = false;
+		setComputing(true);
+		maximaExecutor.execute(new Runnable() {
+			@Override
+			public void run() {
+				boolean acquired = false;
+				boolean failed = false;
+				try {
+					sem.acquire();
+					acquired = true;
+					final InteractiveProcess proc = maximaProcess;
+					if (!isSessionActive(gen) || proc == null) {
+						return;
+					}
+					String escapedPath = escapeLispString(stateFile.getAbsolutePath());
+					// Preserve app-specific Maxima globals so a saved session cannot clobber runtime paths.
+					// Throw 'macsyma-quit on success so continue() recomputes c-tag and prompt from the
+					// restored $linenum and emits the 0x04 prompt marker.
+					String loadCmd = ":lisp (progn (setq *need-prompt* t) (let ("
+							+ "(moa-loaded nil) "
+							+ "(moa-display2d (and (boundp '$display2d) $display2d)) "
+							+ "(moa-in-netmath (and (boundp '$in_netmath) $in_netmath)) "
+							+ "(moa-gnuplot-cmd (and (boundp '$gnuplot_command) $gnuplot_command)) "
+							+ "(moa-plot-options (and (boundp '$plot_options) (copy-tree $plot_options))) "
+							+ "(moa-draw-term (and (boundp '$draw_graph_terminal) $draw_graph_terminal)) "
+							+ "(moa-fsl (and (boundp '$file_search_lisp) (copy-tree $file_search_lisp))) "
+							+ "(moa-fsm (and (boundp '$file_search_maxima) (copy-tree $file_search_maxima))) "
+							+ "(moa-qep-dir (and (boundp '$qepcad_installed_dir) $qepcad_installed_dir)) "
+							+ "(moa-qep-in (and (boundp '$qepcad_input_file) $qepcad_input_file)) "
+							+ "(moa-qep-out (and (boundp '$qepcad_output_file) $qepcad_output_file)) "
+							+ "(moa-qep-pat (and (boundp '$qepcad_file_pattern) $qepcad_file_pattern)) "
+							+ "(moa-qep-opt (and (boundp '$qepcad_option) $qepcad_option))) "
+							+ "(catch 'macsyma-quit (handler-case (progn "
+							+ "(meval '(($kill) $all)) "
+							+ "(load \"" + escapedPath + "\" :verbose nil :print nil) "
+							+ "(setq moa-loaded t)) "
+							+ "(error (e) (format t \"MOA_LOAD_ERR ~A~%\" e)))) "
+							+ "(when moa-display2d (setq $display2d moa-display2d)) "
+							+ "(setq $in_netmath moa-in-netmath) "
+							+ "(when moa-gnuplot-cmd (setq $gnuplot_command moa-gnuplot-cmd)) "
+							+ "(when moa-draw-term (setq $draw_graph_terminal moa-draw-term)) "
+							+ "(when moa-fsl (setq $file_search_lisp moa-fsl)) "
+							+ "(when moa-fsm (setq $file_search_maxima moa-fsm)) "
+							+ "(dolist (pair (list (cons '$qepcad_installed_dir moa-qep-dir) "
+							+ "(cons '$qepcad_input_file moa-qep-in) "
+							+ "(cons '$qepcad_output_file moa-qep-out) "
+							+ "(cons '$qepcad_file_pattern moa-qep-pat) "
+							+ "(cons '$qepcad_option moa-qep-opt))) "
+							+ "(when (cdr pair) (set (car pair) (cdr pair)) (add2lnc (car pair) $values))) "
+							+ "(when moa-plot-options (setq $plot_options moa-plot-options)) "
+							+ "(when (fboundp '$set_draw_defaults) ($set_draw_defaults)) "
+							+ "(format t \"~A~%\" (if moa-loaded \"MOA_LOAD_OK\" \"MOA_LOAD_ERR\")) "
+							+ "(force-output) "
+							+ "(if moa-loaded (throw 'macsyma-quit t) (values))))\n";
+					proc.maximaCmd(loadCmd);
+					if (exitIfMaximaExited(proc, gen)) {
+						return;
+					}
+					String loadRes = proc.getProcessResult();
+					proc.clearStringBuilder();
+					if (!loadRes.contains("MOA_LOAD_OK")) {
+						failed = true;
+						return;
+					}
+					final String restoredPrompt = MaximaText.extractTrailingPrompt(loadRes);
+					removeTmpFiles();
+					if (entry.hasGraph) {
+						File savedGraph = store.getGraphFile(entry.id);
+						if (savedGraph.isFile() && savedGraph.length() > 0) {
+							try {
+								SessionStore.copyFile(savedGraph, graphFile());
+							} catch (IOException e) {
+								Log.w("MoA", "Could not restore graph file for session", e);
+							}
+						}
+					}
+					if (!isSessionActive(gen)) {
+						return;
+					}
+					runOnUiThread(new Runnable() {
+						@Override
+						public void run() {
+							if (!isSessionActive(gen) || webview == null) {
+								return;
+							}
+							if (!inited) {
+								SharedPreferences settings = PreferenceManager
+										.getDefaultSharedPreferences(MainActivity.this);
+								int newsize = FontSizePreference.getOutputSizePx(
+										settings.getString(FontSizePreference.KEY_OUTPUT_FONT_SIZE, null));
+								webview.evaluateJavascript(
+										"if (window.ChangeExpSize) window.ChangeExpSize(" + newsize + ");",
+										null);
+								inited = true;
+							}
+							webview.removeCallbacks(relayoutAfterZoom);
+							webview.removeCallbacks(scrollToEndRunnable);
+							lastStableScrollY = 0;
+							contentCssWidth = 0f;
+							contentCssHeight = 0f;
+							if (restoredPrompt != null) {
+								lastPrompt = restoredPrompt.replace("\\", "\\\\").replace("'", "\\'");
+							}
+							webview.evaluateJavascript("if (window.ClearConsole) window.ClearConsole();", null);
+							replaceConsoleTranscript(gen, restoredEvents);
+							replayConsoleEvents(restoredEvents);
+						}
+					});
+				} catch (InterruptedException e) {
+					Thread.currentThread().interrupt();
+				} catch (Exception e) {
+					Log.e("MoA", "Failed to load session", e);
+					failed = true;
+				} finally {
+					if (acquired) {
+						sem.release();
+					}
+					final boolean showError = failed;
+					runOnUiThread(new Runnable() {
+						@Override
+						public void run() {
+							if (isSessionActive(gen)) {
+								setComputing(false);
+								if (showError) {
+									Toast.makeText(MainActivity.this,
+											R.string.sessions_load_failed,
+											Toast.LENGTH_SHORT).show();
+								}
+							}
+						}
+					});
+				}
+			}
+		});
 	}
 
 	private void selectScriptFile() {

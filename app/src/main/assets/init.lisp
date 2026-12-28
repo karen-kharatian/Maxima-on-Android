@@ -349,11 +349,6 @@
       (add2lnc '$qepcad_option $values))                                   
   (defparameter $qepcad_option " +N20000000 +L100000 "))
 
-;;; always save support
-(defvar *save_file* (moa-file "saveddata"))
-(defun $ssave () (meval `(($save) ,*save_file* $labels ((mequal) $linenum $linenum))) t)
-(defun $srestore () (load *save_file*) t)
-
 (setq $in_netmath nil)
 
 ($set_plot_option '((mlist) $plot_format $gnuplot))

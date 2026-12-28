@@ -4,6 +4,10 @@
     <color name="primary">#000000</color>
     <color name="primaryDark">#000000</color>
     <color name="accent">#4ebffa</color>
+    <color name="session_card_bg">#262626</color>
+    <color name="session_card_stroke">#3A3A3A</color>
+    <color name="session_action_delete">#EF5350</color>
+    <color name="session_action_load">#4EBFFA</color>
 
     <style name="MOATheme" parent="Theme.AppCompat.DayNight.DarkActionBar">
         <item name="colorPrimary">@color/primary</item>

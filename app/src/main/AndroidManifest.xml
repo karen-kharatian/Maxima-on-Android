@@ -37,6 +37,13 @@
             android:theme="@style/MOATheme" >
         </activity>
         <activity
+            android:name="com.k_soft.maxima.SessionsActivity"
+            android:label="@string/menu_sessions"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize|screenLayout|density"
+            android:parentActivityName="com.k_soft.maxima.MainActivity"
+            android:theme="@style/MOATheme" >
+        </activity>
+        <activity
             android:name="com.k_soft.maxima.MainActivity"
             android:exported="true"
             android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize|screenLayout|density|uiMode"
