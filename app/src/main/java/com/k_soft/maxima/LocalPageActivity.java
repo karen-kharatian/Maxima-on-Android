@@ -90,9 +90,17 @@ public class LocalPageActivity extends AppCompatActivity {
 			+ "})();";
 
 	WebView webview = null;
+	private static final long GRAPH_REVEAL_FALLBACK_MS = 1000L;
 	private boolean isGraph = false;
 	private boolean isGraphLoaded = false;
+	private boolean isGraphRevealed = false;
 	private boolean isSavingGraph = false;
+	private final Runnable revealGraphRunnable = new Runnable() {
+		@Override
+		public void run() {
+			revealGraph();
+		}
+	};
 	private byte[] pendingPngBytes = null;
 	private final ExecutorService saveExecutor = Executors.newSingleThreadExecutor();
 	// Uses Android's Storage Access Framework so no storage permissions are needed in AndroidManifest.xml.
@@ -194,6 +202,15 @@ public class LocalPageActivity extends AppCompatActivity {
 		} else if (isAbout) {
 			webview.setBackgroundColor(Color.parseColor("#F6F7F9"));
 		}
+		if (isGraph) {
+			// Keep the WebView hidden until CSS and fit-to-screen sizing are committed to avoid an unscaled flash.
+			if (webview.getParent() instanceof android.view.View) {
+				((android.view.View) webview.getParent()).setBackgroundColor(
+						isDark ? Color.parseColor("#1E1E1E") : Color.WHITE);
+			}
+			webview.setVisibility(android.view.View.INVISIBLE);
+			webview.postDelayed(revealGraphRunnable, GRAPH_REVEAL_FALLBACK_MS);
+		}
 		webview.getSettings().setJavaScriptEnabled(true);
 		// Graphs are loaded from file:///data/... (maxout.html); file access is off by default since targetSdk 30.
 		webview.getSettings().setAllowFileAccess(true);
@@ -252,11 +269,11 @@ public class LocalPageActivity extends AppCompatActivity {
 				if (isGraph) {
 					isGraphLoaded = true;
 					invalidateOptionsMenu();
-					// Scale the gnuplot canvas to fill the screen width while keeping its aspect ratio,
-					// and clear wrapper backgrounds/margins so no extra white side bands appear.
-					String css = "html,body{margin:0 !important;padding:0 !important;}"
+					// Fit the gnuplot canvas to the limiting screen dimension (width in portrait, height in landscape)
+					// while keeping its aspect ratio, and clear wrapper backgrounds/margins so no extra side bands appear.
+					String css = "html,body{width:100% !important;height:100% !important;margin:0 !important;padding:0 !important;}"
 							+ "canvas#gnuplot_canvas,canvas:not([hidden]){"
-							+ "display:block !important;width:100% !important;height:auto !important;max-width:100% !important;}";
+							+ "display:block !important;margin:0 auto !important;box-sizing:border-box !important;}";
 					if (isDark) {
 						// Keep the gnuplot canvas white so black axes/labels stay readable, and darken the surrounding background.
 						css += "html,body{background-color:#1e1e1e !important;color:#e6e6e6 !important;}"
@@ -268,7 +285,8 @@ public class LocalPageActivity extends AppCompatActivity {
 							+ "s.id=id;s.textContent='" + css + "';"
 							+ "if(!s.parentNode){(document.head||document.documentElement).appendChild(s);}"
 							+ "var c=document.getElementById('gnuplot_canvas')||document.querySelector('canvas:not([hidden])');"
-							+ "if(c){for(var p=c.parentElement;p&&p!==document.body&&p!==document.documentElement;p=p.parentElement){"
+							+ "if(!c){return;}"
+							+ "for(var p=c.parentElement;p&&p!==document.body&&p!==document.documentElement;p=p.parentElement){"
 							+ "p.style.setProperty('width','100%','important');"
 							+ "p.style.setProperty('max-width','100%','important');"
 							+ "p.style.setProperty('margin','0','important');"
@@ -276,9 +294,33 @@ public class LocalPageActivity extends AppCompatActivity {
 							+ "p.style.setProperty('border','0','important');"
 							+ "p.style.setProperty('background-color','transparent','important');"
 							+ "if(p.tagName==='TABLE'){p.style.setProperty('border-collapse','collapse','important');"
-							+ "p.style.setProperty('border-spacing','0','important');}}}"
+							+ "p.style.setProperty('border-spacing','0','important');}}"
+							+ "function fit(){"
+							+ "var cw=c.width,ch=c.height;"
+							+ "var vw=document.documentElement.clientWidth,vh=document.documentElement.clientHeight;"
+							+ "if(!cw||!ch||!vw||!vh){return;}"
+							+ "var scale=Math.min(vw/cw,vh/ch);"
+							+ "c.style.setProperty('width',Math.floor(cw*scale)+'px','important');"
+							+ "c.style.setProperty('height',Math.floor(ch*scale)+'px','important');}"
+							+ "fit();"
+							+ "if(!window.__moaFitBound){window.__moaFitBound=true;"
+							+ "window.addEventListener('resize',fit);"
+							+ "window.addEventListener('orientationchange',function(){setTimeout(fit,50);});}"
 							+ "})();",
-							null);
+							new ValueCallback<String>() {
+								@Override
+								public void onReceiveValue(String value) {
+									if (isDestroyed() || isFinishing() || isGraphRevealed) {
+										return;
+									}
+									view.postVisualStateCallback(1L, new WebView.VisualStateCallback() {
+										@Override
+										public void onComplete(long requestId) {
+											revealGraph();
+										}
+									});
+								}
+							});
 					return;
 				}
 				if (!isDark) {
@@ -292,8 +334,9 @@ public class LocalPageActivity extends AppCompatActivity {
 		webview.getSettings().setBuiltInZoomControls(true);
 		// Allow pinch-to-zoom without showing the on-screen +/- zoom buttons.
 		webview.getSettings().setDisplayZoomControls(false);
-		webview.getSettings().setUseWideViewPort(true);
-		webview.getSettings().setLoadWithOverviewMode(true);
+		// Disable the desktop wide viewport for graphs so clientWidth/clientHeight match the real screen size immediately.
+		webview.getSettings().setUseWideViewPort(!isGraph);
+		webview.getSettings().setLoadWithOverviewMode(!isGraph);
 		webview.setWebChromeClient(new WebChromeClient() {
 			public boolean onConsoleMessage(ConsoleMessage cm) {
 				return true;
@@ -322,8 +365,20 @@ public class LocalPageActivity extends AppCompatActivity {
 		return true;
 	}
 
+	private void revealGraph() {
+		if (isGraphRevealed || webview == null) {
+			return;
+		}
+		isGraphRevealed = true;
+		webview.removeCallbacks(revealGraphRunnable);
+		webview.setVisibility(android.view.View.VISIBLE);
+	}
+
 	@Override
 	protected void onDestroy() {
+		if (webview != null) {
+			webview.removeCallbacks(revealGraphRunnable);
+		}
 		saveExecutor.shutdown();
 		super.onDestroy();
 	}
