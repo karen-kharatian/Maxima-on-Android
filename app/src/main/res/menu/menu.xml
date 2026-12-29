@@ -21,11 +21,6 @@
         android:title="@string/menu_graph"/>
 
     <item
-        android:id="@+id/preference"
-        android:titleCondensed="Preferences"
-        android:title="@string/menu_preference"/>
-
-    <item
         android:id="@+id/sessions"
         android:title="@string/menu_sessions" />
     <item
@@ -36,6 +31,10 @@
         android:id="@+id/loadscript"
         android:titleCondensed="Load script file"
         android:title="@string/menu_load_script"/>
+    <item
+        android:id="@+id/preference"
+        android:title="@string/menu_preference"
+        android:titleCondensed="Preferences" />
     <item
         android:id="@+id/about"
         android:title="@string/menu_about"
