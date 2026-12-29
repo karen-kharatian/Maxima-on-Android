@@ -271,7 +271,7 @@ public final class FontSizePreference extends DialogPreference {
         previewText.setVisibility(View.GONE);
 
         SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(context);
-        previewWebScale = prefs.getFloat("maxima main scale", 1.5f);
+        previewWebScale = prefs.getFloat("maxima main scale", 1.75f);
 
         // The WebView background matches the theme, so until MathJax has
         // typeset the formula (the formula element is hidden in the page)

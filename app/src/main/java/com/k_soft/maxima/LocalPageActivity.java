@@ -289,8 +289,6 @@ public class LocalPageActivity extends AppCompatActivity {
 				setTitle(R.string.menu_about);
 			} else if (url.endsWith("/maxout.html")) {
 				setTitle(R.string.menu_graph);
-			} else if (url.contains("/maxima-doc/")) {
-				setTitle(R.string.menu_manual);
 			}
 		}
 		webview.setContentDescription(url);

@@ -77,6 +77,9 @@ public final class DataInstallerActivity extends AppCompatActivity {
 		executor.execute(() -> {
             final boolean ok = install(version);
             runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
                 Intent data = new Intent();
                 data.putExtra("sender", SENDER);
                 setResult(ok ? RESULT_OK : RESULT_CANCELED, data);
@@ -123,6 +126,9 @@ public final class DataInstallerActivity extends AppCompatActivity {
 		runOnUiThread(new Runnable() {
 			@Override
 			public void run() {
+				if (isFinishing() || isDestroyed() || msg == null) {
+					return;
+				}
 				msg.setText(resId);
 			}
 		});

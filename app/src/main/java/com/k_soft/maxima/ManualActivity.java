@@ -30,6 +30,7 @@ import android.content.SharedPreferences;
 import android.content.SharedPreferences.Editor;
 import android.os.Bundle;
 import android.os.Handler;
+import android.os.Looper;
 import android.os.Parcel;
 import android.preference.PreferenceManager;
 import androidx.activity.OnBackPressedCallback;
@@ -49,6 +50,8 @@ import android.widget.Toast;
 public class ManualActivity extends AppCompatActivity implements OnTouchListener {
 	static final String SENDER = "ManualActivity";
 	WebView webview = null;
+	private final Handler mainHandler = new Handler(Looper.getMainLooper());
+	private Runnable pendingFinish = null;
 
 	protected void onCreate(Bundle savedInstanceState) {
 		super.onCreate(savedInstanceState);
@@ -148,11 +151,24 @@ public class ManualActivity extends AppCompatActivity implements OnTouchListener
 				parcel.unmarshall(data, 0, data.length);
 				parcel.setDataPosition(0);
 				bundle = parcel.readBundle(getClass().getClassLoader());
+			} catch (RuntimeException e) {
+				// Marshalled Parcels may be incompatible across Android or WebView updates.
+				Log.w("MoA", "Could not restore manual WebView state", e);
+				bundle = null;
 			} finally {
 				parcel.recycle();
 			}
-			webview.restoreState(bundle);
-			backInPage.setEnabled(webview.canGoBack());
+			if (bundle != null) {
+				try {
+					webview.restoreState(bundle);
+					backInPage.setEnabled(webview.canGoBack());
+				} catch (RuntimeException e) {
+					Log.w("MoA", "WebView rejected restored manual state", e);
+					webview.loadUrl(urlinIntent);
+				}
+			} else {
+				webview.loadUrl(urlinIntent);
+			}
 		} else {
 			webview.loadUrl(urlinIntent);
 		}
@@ -236,10 +252,18 @@ public class ManualActivity extends AppCompatActivity implements OnTouchListener
 				ManualActivity.this.finish();
 			}
 		}
-		Handler handle = new Handler();
-		ActivityFinisher af = new ActivityFinisher();
-		handle.postDelayed(af, 500);
+		if (pendingFinish != null) {
+			mainHandler.removeCallbacks(pendingFinish);
+		}
+		pendingFinish = new ActivityFinisher();
+		mainHandler.postDelayed(pendingFinish, 500);
 
+	}
+
+	@Override
+	protected void onDestroy() {
+		mainHandler.removeCallbacksAndMessages(null);
+		super.onDestroy();
 	}
 
 	@Override

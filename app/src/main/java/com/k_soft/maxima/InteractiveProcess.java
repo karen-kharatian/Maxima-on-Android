@@ -24,6 +24,9 @@ package com.k_soft.maxima;
 
 import java.io.File;
 import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.Reader;
+import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -36,6 +39,7 @@ public class InteractiveProcess {
 	ProcessBuilder builder = null;
 	volatile Process process;
 	volatile InputStream is;
+	volatile Reader reader;
 	volatile OutputStream os;
 	private volatile boolean eof = false;
 	private volatile boolean destroyed = false;
@@ -67,12 +71,14 @@ public class InteractiveProcess {
 			destroyForcibly();
 			return;
 		}
+		// Decode Maxima output incrementally as UTF-8 so multi-byte characters are not corrupted.
+		reader = new InputStreamReader(is, StandardCharsets.UTF_8);
 		try {
 			while (true) {
-				int c = is.read();
+				int c = reader.read();
 				if (c == -1) {
 					eof = true;
-					is.close();
+					closeStreams();
 					break;
 				}
 				if (c == 0x04) {
@@ -90,27 +96,24 @@ public class InteractiveProcess {
 	}
 
 	public void maximaCmd(String mcmd) throws IOException, Exception {
-		if (destroyed || process == null || is == null) {
+		if (destroyed || process == null || is == null || reader == null) {
 			return;
 		}
 		try {
 			if (!mcmd.equals("")) {
 				// obtain process standard output stream
 				os = process.getOutputStream();
-				os.write(mcmd.getBytes("UTF-8"));
+				os.write(mcmd.getBytes(StandardCharsets.UTF_8));
 				os.flush();
 			}
 			while (true) {
-				int c = is.read();
+				int c = reader.read();
 				if (c == 0x04) {
 					/* 0x04 is the prompt indicator */
-					/*
-					 * if (is.available()==0) { break; }
-					 */
 					break;
 				} else if (c == -1) {
 					eof = true;
-					is.close();
+					closeStreams();
 					break;
 				} else if (c == 0x5c) { // 0x5c needs to be escaped by 0x5c, the
 										// backslash.
@@ -157,7 +160,12 @@ public class InteractiveProcess {
 				p.destroy();
 			}
 		}
-		// Close streams even if a child process (e.g. gnuplot) inherited the pipe descriptors.
+		// Close the raw streams directly (not reader) to avoid blocking on InputStreamReader's lock
+		// while reader.read() is waiting for pipe input; closing is also releases inherited descriptors.
+		closeStreams();
+	}
+
+	private void closeStreams() {
 		InputStream in = is;
 		if (in != null) {
 			try {

@@ -304,14 +304,23 @@ under test directory. The name of the file is sample-dynamic-2.html -->
 		
 		window.UpdateMath = function(pack) {
 			var RR=pack.match(/ *RO([1-2])/);
+			if (!RR) {
+			  return;
+			}
 			var text=" $$$$$$ ";
 			var oNumStr="";
 			if (RR[1]=="1") {
               RR=pack.match(/ *RO1 \$%([a-zA-Z][0-9]+)(.*)/);
+              if (!RR) {
+                return;
+              }
               text = text + normalizeMatrixTex(escDoller(RR[2])) + " $$$$$$ ";
               oNumStr=RR[1].toLowerCase();
 			} else if (RR[1]=="2") {
 			  RR=pack.match(/ *RO2 (.*)/);
+			  if (!RR) {
+			    return;
+			  }
 			  text = text + normalizeMatrixTex(escDoller(RR[1])) + " $$$$$$ ";
 			  oNumStr="nolabel";
 			} else {
