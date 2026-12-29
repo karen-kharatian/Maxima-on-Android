@@ -246,7 +246,19 @@
 (defun tex-string (x)
   (cond ((equal x "") "")
 	((eql (elt x 0) #\\) x)
-	(t (concatenate 'string "\\text{" x "}"))))
+	(t (concatenate 'string "\\text{"
+			(with-output-to-string (out)
+			  (loop for ch across x do
+			    (case ch
+			      (#\\ (write-string "}\\backslash\\text{" out))
+			      (#\{ (write-string "\\{" out))
+			      (#\} (write-string "\\}" out))
+			      (#\_ (write-string "\\_" out))
+			      (#\% (write-string "\\%" out))
+			      (#\# (write-string "\\#" out))
+			      (#\& (write-string "\\&" out))
+			      (otherwise (write-char ch out)))))
+			"}"))))
 
 ;;; Maxima 5.50's mactex.lisp wraps matrices in \ifx\endpmatrix\undefined...\fi
 ;;; conditionals for Plain TeX / LaTeX compatibility, which MathJax cannot parse.

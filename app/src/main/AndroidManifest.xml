@@ -47,7 +47,7 @@
             android:name="com.k_soft.maxima.MainActivity"
             android:exported="true"
             android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize|screenLayout|density|uiMode"
-            android:launchMode="singleTask"
+            android:launchMode="singleTop"
             android:theme="@style/MOATheme.NoActionBar" >
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

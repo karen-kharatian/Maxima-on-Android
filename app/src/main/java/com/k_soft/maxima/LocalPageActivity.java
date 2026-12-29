@@ -297,6 +297,12 @@ public class LocalPageActivity extends AppCompatActivity {
 	}
 
 	@Override
+	public boolean onSupportNavigateUp() {
+		finish();
+		return true;
+	}
+
+	@Override
 	protected void onDestroy() {
 		saveExecutor.shutdown();
 		super.onDestroy();

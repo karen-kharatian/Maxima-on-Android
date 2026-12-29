@@ -48,6 +48,12 @@ public final class PreferencesActivity extends AppCompatActivity {
         }
     }
 
+    @Override
+    public boolean onSupportNavigateUp() {
+        finish();
+        return true;
+    }
+
     /**
      * Hosts the framework preference hierarchy inside AppCompatActivity so the
      * existing ListView-based preference layout and dialogs remain unchanged.

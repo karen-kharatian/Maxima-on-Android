@@ -883,6 +883,24 @@ public class MainActivity extends AppCompatActivity implements
 		editText.post(viewtask);
 	}
 
+	/** Reverses the backslash and single-quote escaping added by InteractiveProcess.maximaCmd(). */
+	private static String unescapeMaximaProcessOutput(String value) {
+		StringBuilder sb = new StringBuilder(value.length());
+		for (int i = 0; i < value.length(); i++) {
+			char ch = value.charAt(i);
+			if (ch == '\\' && i + 1 < value.length()) {
+				char next = value.charAt(i + 1);
+				if (next == '\\' || next == '\'') {
+					sb.append(next);
+					i++;
+					continue;
+				}
+			}
+			sb.append(ch);
+		}
+		return sb.toString();
+	}
+
 	@JavascriptInterface
 	public void reuseOutput(String oNumStr) {
 		if (oNumStr.equals("nolabel") || isComputing || isRestarting || isExiting) {
@@ -900,7 +918,26 @@ public class MainActivity extends AppCompatActivity implements
 				return;
 			}
 			String olabel="$%"+oNumStr;
-			String cmdstr=":lisp ($printf nil \"$$$$$$ R0 ~a $$$$$$\" "+olabel+")";
+			// Emit strings with surrounding quotes and escaped backslashes/quotes, and print
+			// non-string values with mstring ($stringdisp t, $display2d nil) via (format t ...)
+			// so ECL does not wrap the output in outer Lisp string delimiters.
+			String cmdstr = ":lisp (progn (setq *need-prompt* t) "
+					+ "(format t \"$$$$$$ R0 ~a $$$$$$\" "
+					+ "(if (boundp '" + olabel + ") "
+					+ "(let ((moa-val (symbol-value '" + olabel + "))) "
+					+ "(if (stringp moa-val) "
+					+ "(concatenate 'string \"\\\"\" "
+					+ "(with-output-to-string (out) "
+					+ "(loop for ch across moa-val do "
+					+ "(case ch "
+					+ "(#\\\\ (write-string \"\\\\\\\\\" out)) "
+					+ "(#\\\" (write-string \"\\\\\\\"\" out)) "
+					+ "(otherwise (write-char ch out))))) "
+					+ "\"\\\"\") "
+					+ "(let (($stringdisp t) ($display2d nil)) "
+					+ "(coerce (mstring moa-val) 'string)))) "
+					+ "\"\")) "
+					+ "(force-output) (values))";
 			proc.maximaCmd(cmdstr + "\n");
 			if (exitIfMaximaExited(proc, gen)) {
 				return;
@@ -928,10 +965,10 @@ public class MainActivity extends AppCompatActivity implements
 		} finally {
 			sem.release();
 		}
-		Pattern pa= Pattern.compile(".*\\$\\$\\$\\$\\$\\$ R0 (.+) \\$\\$\\$\\$\\$\\$.*");
-		Matcher ma=pa.matcher(resString);
+		Pattern pa = Pattern.compile(".*\\$\\$\\$\\$\\$\\$ R0 (.+) \\$\\$\\$\\$\\$\\$.*", Pattern.DOTALL);
+		Matcher ma = pa.matcher(resString);
 		if (ma.find()) {
-			final String oText=ma.group(1).replace("\\'","'");
+			final String oText = unescapeMaximaProcessOutput(ma.group(1));
 			runOnUiThread(new Runnable() {
 				@Override
 				public void run() {
