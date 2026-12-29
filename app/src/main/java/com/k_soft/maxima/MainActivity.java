@@ -1826,12 +1826,17 @@ public class MainActivity extends AppCompatActivity implements
 					// Use :lisp (not :lisp-quiet) because :lisp-quiet clears *mread-prompt*
 					// and suppresses the 0x04 prompt marker that maximaCmd() waits for.
 					// Returning (values) avoids printing an extra Lisp result.
+					// Save $% separately with $packagefile bound to t because $all does not
+					// include $%, and $packagefile prevents $save from adding $% to $values.
 					String saveCmd = ":lisp (progn (setq *need-prompt* t) "
 							+ "(let ((moa-ok nil)) "
 							+ "(catch 'macsyma-quit "
 							+ "(handler-case "
 							+ "(progn "
 							+ "(meval '(($save) \"" + escapedPath + "\" $all ((mequal) $linenum $linenum))) "
+							+ "(when (boundp '$%) "
+							+ "(let (($file_output_append t) ($packagefile t)) "
+							+ "(meval '(($save) \"" + escapedPath + "\" ((mequal) $% $%))))) "
 							+ "(setq moa-ok t)) "
 							+ "(error (e) (format t \"MOA_SAVE_ERR ~A~%\" e)))) "
 							+ "(format t \"~A~%\" (if moa-ok \"MOA_SAVE_OK\" \"MOA_SAVE_ERR\")) "
@@ -1950,6 +1955,7 @@ public class MainActivity extends AppCompatActivity implements
 							+ "(moa-qep-opt (and (boundp '$qepcad_option) $qepcad_option))) "
 							+ "(catch 'macsyma-quit (handler-case (progn "
 							+ "(meval '(($kill) $all)) "
+							+ "(setq $% '$%) "
 							+ "(load \"" + escapedPath + "\" :verbose nil :print nil) "
 							+ "(setq moa-loaded t)) "
 							+ "(error (e) (format t \"MOA_LOAD_ERR ~A~%\" e)))) "
