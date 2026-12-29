@@ -203,6 +203,7 @@ public class MainActivity extends AppCompatActivity implements
 		setSupportActionBar(toolbar);
 		appliedDarkMode = ThemeHelper.isDarkMode(this);
 		internalDir = this.getFilesDir();
+		removeTmpFiles();
 		activeInstanceRef = new WeakReference<MainActivity>(this);
 
 		webview = findViewById(R.id.webView1);
@@ -382,7 +383,7 @@ public class MainActivity extends AppCompatActivity implements
 			new Thread(new Runnable() {
 				@Override
 				public void run() {
-					startMaxima(gen, false, true);
+					startMaxima(gen, true, true);
 				}
 			}).start();
 		}
@@ -420,7 +421,7 @@ public class MainActivity extends AppCompatActivity implements
 				new Thread(new Runnable() {
 					@Override
 					public void run() {
-						startMaxima(gen, false, true);
+						startMaxima(gen, true, true);
 					}
 				}).start();
 			} else {
@@ -650,6 +651,8 @@ public class MainActivity extends AppCompatActivity implements
 		if (activeInstanceRef.get() == this) {
 			activeInstanceRef.clear();
 		}
+		removeTmpFiles();
+		deleteTemporaryScripts();
 		maximaExecutor.shutdownNow();
 		super.onDestroy();
 	}
@@ -1240,7 +1243,11 @@ public class MainActivity extends AppCompatActivity implements
 			if (!isSessionActive(gen) || proc == null) {
 				return;
 			}
-			removeTmpFiles();
+			final File graph = graphFile();
+			final boolean hadGraphBefore = graph.isFile() && graph.length() > 0;
+			final long prevGraphModified = hadGraphBefore ? graph.lastModified() : -1L;
+			final long prevGraphLength = hadGraphBefore ? graph.length() : -1L;
+			removeTmpFiles(false);
 			for (int idx = 0; idx < commands.size(); idx++) {
 				if (!isSessionActive(gen) || isInterruptRequested) {
 					break;
@@ -1343,8 +1350,12 @@ public class MainActivity extends AppCompatActivity implements
 			if (!isSessionActive(gen)) {
 				return;
 			}
-			// Maxima runs gnuplot itself; a plot command leaves maxout.html.
-			if (!isInterruptRequested && hasGraph()) {
+			// Keep any previous graph after non-plotting commands, and auto-open Graph only when maxout.html changed.
+			boolean graphUpdated = hasGraph() && (
+					!hadGraphBefore
+					|| graph.lastModified() != prevGraphModified
+					|| graph.length() != prevGraphLength);
+			if (!isInterruptRequested && graphUpdated) {
 				runOnUiThread(new Runnable() {
 					@Override
 					public void run() {
@@ -1497,6 +1508,13 @@ public class MainActivity extends AppCompatActivity implements
 	}
 
 	private void removeTmpFiles() {
+		removeTmpFiles(true);
+	}
+
+	private void removeTmpFiles(boolean clearGraph) {
+		if (internalDir == null) {
+			return;
+		}
 		// gnuplot scripts and data written by plot2d/plot3d/draw
 		File[] scripts = internalDir.listFiles();
 		if (scripts != null) {
@@ -1506,11 +1524,13 @@ public class MainActivity extends AppCompatActivity implements
 				}
 			}
 		}
-		File a = new File(internalDir, "maxout.html");
-		if (a.exists()) {
-			a.delete();
+		if (clearGraph) {
+			File a = new File(internalDir, "maxout.html");
+			if (a.exists()) {
+				a.delete();
+			}
 		}
-		a = new File(internalDir, "qepcad_input.txt");
+		File a = new File(internalDir, "qepcad_input.txt");
 		if (a.exists()) {
 			a.delete();
 		}
@@ -1570,6 +1590,8 @@ public class MainActivity extends AppCompatActivity implements
 				proc.destroyForcibly();
 			}
 		}
+		removeTmpFiles();
+		deleteTemporaryScripts();
 		maximaExecutor.shutdownNow();
 		finishAndRemoveTask();
 	}
