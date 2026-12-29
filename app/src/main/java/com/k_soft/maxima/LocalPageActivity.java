@@ -252,20 +252,40 @@ public class LocalPageActivity extends AppCompatActivity {
 				if (isGraph) {
 					isGraphLoaded = true;
 					invalidateOptionsMenu();
+					// Scale the gnuplot canvas to fill the screen width while keeping its aspect ratio,
+					// and clear wrapper backgrounds/margins so no extra white side bands appear.
+					String css = "html,body{margin:0 !important;padding:0 !important;}"
+							+ "canvas#gnuplot_canvas,canvas:not([hidden]){"
+							+ "display:block !important;width:100% !important;height:auto !important;max-width:100% !important;}";
+					if (isDark) {
+						// Keep the gnuplot canvas white so black axes/labels stay readable, and darken the surrounding background.
+						css += "html,body{background-color:#1e1e1e !important;color:#e6e6e6 !important;}"
+								+ "canvas#gnuplot_canvas,canvas:not([hidden]){background-color:#ffffff !important;}";
+					}
+					view.evaluateJavascript(
+							"(function(){var id='moa-graph-style';"
+							+ "var s=document.getElementById(id)||document.createElement('style');"
+							+ "s.id=id;s.textContent='" + css + "';"
+							+ "if(!s.parentNode){(document.head||document.documentElement).appendChild(s);}"
+							+ "var c=document.getElementById('gnuplot_canvas')||document.querySelector('canvas:not([hidden])');"
+							+ "if(c){for(var p=c.parentElement;p&&p!==document.body&&p!==document.documentElement;p=p.parentElement){"
+							+ "p.style.setProperty('width','100%','important');"
+							+ "p.style.setProperty('max-width','100%','important');"
+							+ "p.style.setProperty('margin','0','important');"
+							+ "p.style.setProperty('padding','0','important');"
+							+ "p.style.setProperty('border','0','important');"
+							+ "p.style.setProperty('background-color','transparent','important');"
+							+ "if(p.tagName==='TABLE'){p.style.setProperty('border-collapse','collapse','important');"
+							+ "p.style.setProperty('border-spacing','0','important');}}}"
+							+ "})();",
+							null);
+					return;
 				}
 				if (!isDark) {
 					return;
 				}
 				if (isAbout) {
 					view.evaluateJavascript("document.body.classList.add('dark');", null);
-				} else if (isGraph) {
-					// Keep the gnuplot canvas white so black axes/labels stay readable, and darken the surrounding background.
-					view.evaluateJavascript(
-							"(function(){var s=document.createElement('style');"
-							+ "s.textContent='html,body{background-color:#1e1e1e !important;color:#e6e6e6 !important;}"
-							+ "canvas{background-color:#ffffff !important;}';"
-							+ "(document.head||document.documentElement).appendChild(s);})();",
-							null);
 				}
 			}
 		});
