@@ -47,7 +47,6 @@
     <string name="install_instructions">Maxima on Android will install an additional 50 MB of data. Checking available storage space… Installation will start automatically if there is enough space.</string>
     <string name="install_additions">Installing additions</string>
     <string name="install_maxima_data">Installing Maxima data</string>
-    <string name="quit_hint">Use Quit in the menu.</string>
     <string name="menu_about">About</string>
     <string name="menu_graph">Graph</string>
     <string name="menu_load_script">Load script file</string>

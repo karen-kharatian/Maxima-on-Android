@@ -182,8 +182,7 @@ public class MainActivity extends AppCompatActivity implements
 		getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
 			@Override
 			public void handleOnBackPressed() {
-				Toast.makeText(MainActivity.this, getString(R.string.quit_hint),
-						Toast.LENGTH_LONG).show();
+				// Intentionally ignore Back on the main screen.
 			}
 		});
 		maximaURL = "file:///android_asset/maxima_svg.html";
