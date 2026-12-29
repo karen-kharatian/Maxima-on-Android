@@ -93,4 +93,7 @@
     <string name="sessions_action_load">Load session</string>
     <string name="sessions_action_rename">Rename session</string>
     <string name="sessions_action_delete">Delete session</string>
+    <string name="menu_save_graph">Save as PNG</string>
+    <string name="graph_saved">Graph saved.</string>
+    <string name="graph_save_failed">Could not save graph.</string>
 </resources>

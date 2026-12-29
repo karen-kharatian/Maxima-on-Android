@@ -101,6 +101,7 @@ Maintains and actively develops this fork, modernizing its architecture, user in
 - **Circular send button:** Replaced the text `Enter` button with a circular messenger-style send icon button featuring theme-aware enabled and disabled states.
 - **Font size controls:** Improved font size settings in `Preferences` with intuitive sliders, dedicated units (`sp` for input, `px` for MathJax output), and a live text preview.
 - **Display overflow:** Added a `Preferences` setting to control how wide MathJax output formulas behave — choose between `Line break` (default) to wrap long expressions onto multiple lines or `Scroll` for horizontal scrolling. Changes apply immediately to already rendered formulas.
+- **Save graph as PNG:** Added a save button to the top-right toolbar of the `Graph` screen to export the displayed plot as a PNG image with a white background using the system save dialog (no storage permissions required). The exported image matches the plot canvas resolution, and the default file name includes a timestamp (`maxima-graph-yyyyMMddHHmmss.png`).
 - **Rewritten About page:** Completely rewrote the `About` page and removed the outdated `jQuery Mobile` framework, which had previously been used solely for styling it.
 
 **Maxima core**

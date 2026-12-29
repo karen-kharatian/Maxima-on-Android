@@ -35,25 +35,75 @@ import android.graphics.drawable.Drawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.provider.DocumentsContract;
 import android.util.Base64;
 import android.util.Log;
+import android.view.Menu;
+import android.view.MenuItem;
 import android.webkit.ConsoleMessage;
 import android.webkit.JavascriptInterface;
+import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.Toast;
 
 import androidx.activity.OnBackPressedCallback;
+import androidx.activity.result.ActivityResultCallback;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.res.ResourcesCompat;
 
+import org.json.JSONException;
+import org.json.JSONTokener;
+
 import java.io.ByteArrayOutputStream;
+import java.io.FileNotFoundException;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /** Shows a local page: a graph (maxout.html) or the About page. */
 public class LocalPageActivity extends AppCompatActivity {
 	static final String SENDER = "LocalPageActivity";
+	private static final String PNG_DATA_URL_PREFIX = "data:image/png;base64,";
+	// Copy the gnuplot canvas onto a white offscreen canvas so the exported PNG always has a white background.
+	private static final String CAPTURE_GRAPH_JS =
+			"(function(){"
+			+ "var c=document.getElementById('gnuplot_canvas')||document.querySelector('canvas');"
+			+ "if(!c||!c.width||!c.height){return '';}"
+			+ "var out=document.createElement('canvas');"
+			+ "out.width=c.width;"
+			+ "out.height=c.height;"
+			+ "var ctx=out.getContext('2d');"
+			+ "if(!ctx){return '';}"
+			+ "ctx.fillStyle='#ffffff';"
+			+ "ctx.fillRect(0,0,out.width,out.height);"
+			+ "ctx.drawImage(c,0,0);"
+			+ "try{return out.toDataURL('image/png');}catch(e){return '';}"
+			+ "})();";
+
 	WebView webview = null;
+	private boolean isGraph = false;
+	private boolean isGraphLoaded = false;
+	private boolean isSavingGraph = false;
+	private byte[] pendingPngBytes = null;
+	private final ExecutorService saveExecutor = Executors.newSingleThreadExecutor();
+	// Uses Android's Storage Access Framework so no storage permissions are needed in AndroidManifest.xml.
+	private final ActivityResultLauncher<String> saveGraphLauncher = registerForActivityResult(
+			new ActivityResultContracts.CreateDocument("image/png"),
+			new ActivityResultCallback<Uri>() {
+				@Override
+				public void onActivityResult(Uri uri) {
+					onGraphSaveUriSelected(uri);
+				}
+			});
 	/* Back goes back in the page history first; enabled only while there is one. */
 	private final OnBackPressedCallback backInPage = new OnBackPressedCallback(false) {
 		@Override
@@ -136,7 +186,7 @@ public class LocalPageActivity extends AppCompatActivity {
 		final String url = getIntent().getStringExtra("url");
 		final boolean isDark = ThemeHelper.isDarkMode(this);
 		final boolean isAbout = url != null && url.endsWith("/about.html");
-		final boolean isGraph = url != null && url.endsWith("/maxout.html");
+		isGraph = url != null && url.endsWith("/maxout.html");
 		webview = (WebView) findViewById(R.id.pageWebView);
 		if (isDark && (isAbout || isGraph)) {
 			// Match the dark theme background before the page finishes loading to avoid a white flash.
@@ -199,6 +249,10 @@ public class LocalPageActivity extends AppCompatActivity {
 
 			@Override
 			public void onPageFinished(WebView view, String loadedUrl) {
+				if (isGraph) {
+					isGraphLoaded = true;
+					invalidateOptionsMenu();
+				}
 				if (!isDark) {
 					return;
 				}
@@ -242,5 +296,184 @@ public class LocalPageActivity extends AppCompatActivity {
 		webview.setContentDescription(url);
 		assert url != null;
 		webview.loadUrl(url);
+	}
+
+	@Override
+	protected void onDestroy() {
+		saveExecutor.shutdown();
+		super.onDestroy();
+	}
+
+	@Override
+	public boolean onCreateOptionsMenu(Menu menu) {
+		if (isGraph) {
+			getMenuInflater().inflate(R.menu.menu_graph, menu);
+			return true;
+		}
+		return super.onCreateOptionsMenu(menu);
+	}
+
+	@Override
+	public boolean onPrepareOptionsMenu(Menu menu) {
+		if (isGraph) {
+			MenuItem saveItem = menu.findItem(R.id.action_save_graph);
+			if (saveItem != null) {
+				boolean enabled = isGraphLoaded && !isSavingGraph;
+				saveItem.setEnabled(enabled);
+				Drawable icon = saveItem.getIcon();
+				if (icon != null) {
+					icon.mutate().setAlpha(enabled ? 255 : 130);
+				}
+			}
+		}
+		return super.onPrepareOptionsMenu(menu);
+	}
+
+	@Override
+	public boolean onOptionsItemSelected(MenuItem item) {
+		if (isGraph && item.getItemId() == R.id.action_save_graph) {
+			startGraphSave();
+			return true;
+		}
+		return super.onOptionsItemSelected(item);
+	}
+
+	private void setSavingGraph(boolean saving) {
+		isSavingGraph = saving;
+		invalidateOptionsMenu();
+	}
+
+	private static String buildGraphFilename() {
+		String timestamp = new SimpleDateFormat("yyyyMMddHHmmss", Locale.US).format(new Date());
+		return "maxima-graph-" + timestamp + ".png";
+	}
+
+	private void startGraphSave() {
+		if (!isGraph || !isGraphLoaded || isSavingGraph || webview == null) {
+			return;
+		}
+		setSavingGraph(true);
+		final Context appContext = getApplicationContext();
+		webview.evaluateJavascript(CAPTURE_GRAPH_JS, new ValueCallback<String>() {
+			@Override
+			public void onReceiveValue(final String jsResult) {
+				if (isFinishing() || isDestroyed()) {
+					return;
+				}
+				saveExecutor.execute(new Runnable() {
+					@Override
+					public void run() {
+						final byte[] pngBytes = decodePngDataUrl(jsResult);
+						runOnUiThread(new Runnable() {
+							@Override
+							public void run() {
+								if (isFinishing() || isDestroyed()) {
+									return;
+								}
+								if (pngBytes == null) {
+									setSavingGraph(false);
+									Toast.makeText(appContext, R.string.graph_save_failed,
+											Toast.LENGTH_SHORT).show();
+									return;
+								}
+								pendingPngBytes = pngBytes;
+								try {
+									saveGraphLauncher.launch(buildGraphFilename());
+								} catch (ActivityNotFoundException e) {
+									Log.w("MoA", "No document creator available to save graph", e);
+									pendingPngBytes = null;
+									setSavingGraph(false);
+									Toast.makeText(appContext, R.string.graph_save_failed,
+											Toast.LENGTH_SHORT).show();
+								}
+							}
+						});
+					}
+				});
+			}
+		});
+	}
+
+	private void onGraphSaveUriSelected(final Uri uri) {
+		final byte[] pngBytes = pendingPngBytes;
+		pendingPngBytes = null;
+		if (uri == null) {
+			setSavingGraph(false);
+			return;
+		}
+		if (pngBytes == null) {
+			setSavingGraph(false);
+			Toast.makeText(getApplicationContext(), R.string.graph_save_failed,
+					Toast.LENGTH_SHORT).show();
+			return;
+		}
+		final Context appContext = getApplicationContext();
+		saveExecutor.execute(new Runnable() {
+			@Override
+			public void run() {
+				boolean success = false;
+				try (OutputStream out = appContext.getContentResolver().openOutputStream(uri)) {
+					if (out != null) {
+						out.write(pngBytes);
+						out.flush();
+						success = true;
+					}
+				} catch (IOException | SecurityException e) {
+					Log.e("MoA", "Failed to save graph PNG", e);
+				}
+				if (!success) {
+					deleteIncompleteDocument(appContext, uri);
+				}
+				final boolean saved = success;
+				runOnUiThread(new Runnable() {
+					@Override
+					public void run() {
+						if (!isFinishing() && !isDestroyed()) {
+							setSavingGraph(false);
+						}
+						Toast.makeText(appContext,
+								saved ? R.string.graph_saved : R.string.graph_save_failed,
+								Toast.LENGTH_SHORT).show();
+					}
+				});
+			}
+		});
+	}
+
+	private static byte[] decodePngDataUrl(String jsResult) {
+		if (jsResult == null || jsResult.isEmpty() || "null".equals(jsResult)) {
+			return null;
+		}
+		Object parsed;
+		try {
+			parsed = new JSONTokener(jsResult).nextValue();
+		} catch (JSONException e) {
+			return null;
+		}
+		if (!(parsed instanceof String)) {
+			return null;
+		}
+		String dataUrl = (String) parsed;
+		if (!dataUrl.startsWith(PNG_DATA_URL_PREFIX)) {
+			return null;
+		}
+		String base64 = dataUrl.substring(PNG_DATA_URL_PREFIX.length());
+		if (base64.isEmpty()) {
+			return null;
+		}
+		try {
+			return Base64.decode(base64, Base64.DEFAULT);
+		} catch (IllegalArgumentException e) {
+			return null;
+		}
+	}
+
+	private static void deleteIncompleteDocument(Context context, Uri uri) {
+		try {
+			DocumentsContract.deleteDocument(context.getContentResolver(), uri);
+		} catch (FileNotFoundException | SecurityException | IllegalArgumentException
+				| UnsupportedOperationException e) {
+			Log.w("MoA", "Could not remove incomplete graph file", e);
+		}
 	}
 }
