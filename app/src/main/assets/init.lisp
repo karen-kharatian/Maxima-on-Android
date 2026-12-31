@@ -243,22 +243,60 @@
 (defprop mlessp ("\\lt ") texsym)
 (defprop mgreaterp ("\\gt ") texsym)
 
+;;; Escape plain strings for MathJax \text{...} (with textmacros enabled).
+;;; Emit \text{...} only around non-empty text runs, and do not bypass escaping
+;;; when a string starts with "\", so literal backslashes do not turn into raw
+;;; TeX commands / MathJax errors.
 (defun tex-string (x)
-  (cond ((equal x "") "")
-	((eql (elt x 0) #\\) x)
-	(t (concatenate 'string "\\text{"
-			(with-output-to-string (out)
-			  (loop for ch across x do
-			    (case ch
-			      (#\\ (write-string "}\\backslash\\text{" out))
-			      (#\{ (write-string "\\{" out))
-			      (#\} (write-string "\\}" out))
-			      (#\_ (write-string "\\_" out))
-			      (#\% (write-string "\\%" out))
-			      (#\# (write-string "\\#" out))
-			      (#\& (write-string "\\&" out))
-			      (otherwise (write-char ch out)))))
-			"}"))))
+  (if (equal x "")
+      ""
+      (with-output-to-string (out)
+        (let ((in-text nil))
+          (flet ((ensure-text ()
+                   (unless in-text
+                     (write-string "\\text{" out)
+                     (setq in-text t)))
+                 (close-text ()
+                   (when in-text
+                     (write-char #\} out)
+                     (setq in-text nil))))
+            (loop for ch across x do
+              (case ch
+                (#\\ (close-text) (write-string "\\backslash" out))
+                (#\{ (ensure-text) (write-string "\\{" out))
+                (#\} (ensure-text) (write-string "\\}" out))
+                (#\_ (ensure-text) (write-string "\\_" out))
+                (#\% (ensure-text) (write-string "\\%" out))
+                (#\# (ensure-text) (write-string "\\#" out))
+                (#\& (ensure-text) (write-string "\\&" out))
+                (#\$ (ensure-text) (write-string "\\$" out))
+                (#\^ (ensure-text) (write-string "\\^{}" out))
+                (#\~ (ensure-text) (write-string "\\~{}" out))
+                (otherwise (ensure-text) (write-char ch out))))
+            (close-text))))))
+
+;;; Maxima 5.50's tex-atom calls quote-% / quote-chars before tex-string, which
+;;; double-escapes characters like "_", "%", "&", and "$" when combined with the
+;;; MathJax-safe tex-string above (e.g. "k_soft" -> "k\_soft" ->
+;;; "\text{k}\backslash\text{\_soft}"). Pass raw strings directly to tex-string
+;;; so escaping happens in one place only.
+(defun tex-atom (x l r)
+  ;; atoms: note: can we lose by leaving out {}s ?
+  (append l
+          (list (cond ((numberp x) (texnumformat x))
+                      ((and (symbolp x) (or (get x 'texword) (get (get x 'reversealias) 'texword))))
+                      ((stringp x)
+                       (tex-string (if $stringdisp (concatenate 'string "``" x "''") x)))
+                      ((characterp x) (tex-char x))
+                      ((symbolp x) (tex-stripdollar (or (get x 'reversealias) x)))
+                      (t
+                       (let ((x (if (member (marray-type x) '(array hash-table $functional))
+                                    ($sconcat x)
+                                  (format nil "~A" x))))
+                         ;; Do not apply stringdisp here -- we are outputting a string
+                         ;; only because we don't have a better way to handle Lisp arrays.
+                         (tex-string x)))))
+          r))
 
 ;;; Maxima 5.50's mactex.lisp wraps matrices in \ifx\endpmatrix\undefined...\fi
 ;;; conditionals for Plain TeX / LaTeX compatibility, which MathJax cannot parse.
