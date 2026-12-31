@@ -3,7 +3,7 @@
 #|
 /*
     Copyright (C) 2012-2019 Yasuaki Honda (yasuaki.honda@gmail.com)
-    Copyright (C) 2026 Karen Kharatian (https://github.com/karen-kharatian)
+    Copyright (C) 2026-2027 Karen Kharatian (https://github.com/karen-kharatian)
 
     This file is part of Maxima on Android.
     Originally developed by Yasuaki Honda.

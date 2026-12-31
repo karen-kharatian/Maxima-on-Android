@@ -19,7 +19,7 @@
 
 <small>
 Copyright (C) 2012-2019 <a href="https://github.com/YasuakiHonda">Yasuaki Honda</a><br>
-Copyright (C) 2026 <a href="https://github.com/karen-kharatian">Karen Kharatian</a><br>
+Copyright (C) 2026-2027 <a href="https://github.com/karen-kharatian">Karen Kharatian</a><br>
 This fork is licensed under GPLv3 or later.
 </small>
 
