@@ -165,35 +165,49 @@ under test directory. The name of the file is sample-dynamic-2.html -->
 		 */
 		window.UpdateInput = function(text) {
 			var textArray = window.splitText(text);
-			var first = true;
-			var tnode = null;
+			var firstNonEmpty = -1;
+			var lastNonEmpty = -1;
+			for (var i = 0; i < textArray.length; i++) {
+				if (textArray[i] !== "") {
+					if (firstNonEmpty === -1) {
+						firstNonEmpty = i;
+					}
+					lastNonEmpty = i;
+				}
+			}
 			var makeOnclickRBT = function(etext) {
 				// etext should be an escaped text
 				return function(ev) {
 					RBT(etext);
 				}
 			}
-			for ( var i = 0; i < textArray.length; i++) {
-				if (!(textArray[i] == "")) {
-					if (first) {
-						first = false;
-						tnode = document.createElement('span');
-						tnode
-								.appendChild(document
-										.createTextNode(textArray[i]));
-						tnode.onclick = makeOnclickRBT(escape(textArray[i]));
-					} else {
-						tnode = document.createTextNode(textArray[i]);
-					}
-					(function(node) {
-						enqueue(function() { window.appendNode(node); });
-					})(tnode);
+			var enqueueAppend = function(node) {
+				enqueue(function() { window.appendNode(node); });
+			};
+			// Wrap all lines of the command in a single clickable span so tapping any
+			// line reuses the full multi-line command (excluding trailing <br> breaks).
+			if (firstNonEmpty === -1) {
+				for (var i = 0; i < textArray.length - 1; i++) {
+					enqueueAppend(document.createElement("br"));
 				}
-				if (i < textArray.length - 1) {
-					tnode = document.createElement("br");
-					(function(node) {
-						enqueue(function() { window.appendNode(node); });
-					})(tnode);
+			} else {
+				for (var i = 0; i < firstNonEmpty; i++) {
+					enqueueAppend(document.createElement("br"));
+				}
+				var fullCommand = textArray.slice(firstNonEmpty, lastNonEmpty + 1).join("\n");
+				var span = document.createElement('span');
+				for (var i = firstNonEmpty; i <= lastNonEmpty; i++) {
+					if (textArray[i] !== "") {
+						span.appendChild(document.createTextNode(textArray[i]));
+					}
+					if (i < lastNonEmpty) {
+						span.appendChild(document.createElement("br"));
+					}
+				}
+				span.onclick = makeOnclickRBT(escape(fullCommand));
+				enqueueAppend(span);
+				for (var i = lastNonEmpty; i < textArray.length - 1; i++) {
+					enqueueAppend(document.createElement("br"));
 				}
 			}
 			enqueue(function() { window.scrollToEnd(); });
