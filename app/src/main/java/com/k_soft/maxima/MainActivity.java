@@ -66,8 +66,10 @@ import android.widget.Toast;
 import androidx.activity.OnBackPressedCallback;
 import androidx.appcompat.app.ActionBar;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.appcompat.view.menu.MenuBuilder;
 import androidx.appcompat.widget.Toolbar;
 import androidx.core.content.ContextCompat;
+import androidx.core.view.MenuItemCompat;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.widget.ImageViewCompat;
@@ -1723,10 +1725,26 @@ public class MainActivity extends AppCompatActivity implements
 		return false;
 	}
 
+	private static final int[] OVERFLOW_MENU_IDS = {
+		R.id.man,
+		R.id.graph,
+		R.id.sessions,
+		R.id.nextexample,
+		R.id.loadscript,
+		R.id.preference,
+		R.id.about,
+		R.id.quit,
+	};
+
+	@SuppressLint("RestrictedApi")
 	@Override
 	public boolean onCreateOptionsMenu(Menu menu) {
 		super.onCreateOptionsMenu(menu);
 		getMenuInflater().inflate(R.menu.menu, menu);
+		// Show icons inside the AppCompat overflow popup menu.
+		if (menu instanceof MenuBuilder) {
+			((MenuBuilder) menu).setOptionalIconsVisible(true);
+		}
 		return true;
 	}
 
@@ -1759,6 +1777,17 @@ public class MainActivity extends AppCompatActivity implements
 				actionItem.setIcon(R.drawable.ic_reset);
 				actionItem.setTitle(R.string.menu_reset_session);
 				actionItem.setEnabled(isMaximaReady && !isRestarting && !isExiting);
+			}
+		}
+		// Match overflow menu icon tint to moa_popup_text_light / moa_popup_text_dark colors.
+		boolean dark = ThemeHelper.isDarkMode(this);
+		int enabledIconColor = dark ? 0xFFE6E6E6 : 0xFF212121;
+		int disabledIconColor = dark ? 0xFF6E6E6E : 0xFF9E9E9E;
+		for (int id : OVERFLOW_MENU_IDS) {
+			MenuItem overflowItem = menu.findItem(id);
+			if (overflowItem != null) {
+				int iconColor = overflowItem.isEnabled() ? enabledIconColor : disabledIconColor;
+				MenuItemCompat.setIconTintList(overflowItem, ColorStateList.valueOf(iconColor));
 			}
 		}
 		return super.onPrepareOptionsMenu(menu);

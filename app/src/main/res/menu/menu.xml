@@ -18,34 +18,42 @@
         app:showAsAction="always" />
     <item
         android:id="@+id/man"
+        android:icon="@drawable/ic_menu_book"
         android:titleCondensed="Man"
         android:title="@string/menu_manual"/>
     <item
         android:id="@+id/graph"
+        android:icon="@drawable/ic_image"
         android:titleCondensed="Graph"
         android:title="@string/menu_graph"/>
 
     <item
         android:id="@+id/sessions"
+        android:icon="@drawable/ic_storage"
         android:title="@string/menu_sessions" />
     <item
         android:id="@+id/nextexample"
+        android:icon="@drawable/ic_skip_next"
         android:title="@string/menu_next_sample"/>
 
     <item
         android:id="@+id/loadscript"
+        android:icon="@drawable/ic_upload_file"
         android:titleCondensed="Load script file"
         android:title="@string/menu_load_script"/>
     <item
         android:id="@+id/preference"
+        android:icon="@drawable/ic_settings"
         android:title="@string/menu_preference"
         android:titleCondensed="Preferences" />
     <item
         android:id="@+id/about"
+        android:icon="@drawable/ic_info"
         android:title="@string/menu_about"
         android:titleCondensed="About MoA" />
     <item
         android:id="@+id/quit"
+        android:icon="@drawable/ic_exit_to_app"
         android:title="@string/menu_quit"
         android:titleCondensed="Quit" />
 
