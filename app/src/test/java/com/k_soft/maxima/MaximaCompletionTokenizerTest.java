@@ -49,6 +49,26 @@ public class MaximaCompletionTokenizerTest {
     }
 
     @Test
+    public void tokenStartsAfterLineBreak() {
+        String text = "a: 1\nexp";
+        assertEquals("a: 1\n".length(), tokenizer.findTokenStart(text, text.length()));
+        String crlfText = "a: 1\r\nexp";
+        assertEquals("a: 1\r\n".length(), tokenizer.findTokenStart(crlfText, crlfText.length()));
+    }
+
+    @Test
+    public void tokenEndsAtLineBreak() {
+        assertEquals(3, tokenizer.findTokenEnd("sin\ncos", 0));
+        assertEquals(3, tokenizer.findTokenEnd("sin\r\ncos", 0));
+    }
+
+    @Test
+    public void tokenStartsAfterTab() {
+        String text = "a: 1;\tfac";
+        assertEquals("a: 1;\t".length(), tokenizer.findTokenStart(text, text.length()));
+    }
+
+    @Test
     public void terminateTokenAddsNothing() {
         assertEquals("expand", tokenizer.terminateToken("expand").toString());
     }

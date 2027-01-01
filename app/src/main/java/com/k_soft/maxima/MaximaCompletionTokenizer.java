@@ -29,9 +29,10 @@ import android.widget.MultiAutoCompleteTextView;
  */
 
 public class MaximaCompletionTokenizer implements MultiAutoCompleteTextView.Tokenizer {
-    // Include space as a delimiter so autocompletion triggers on keywords after spaces
-    // (e.g. "thru" and "do" in "for i:1 thru 10 do ...").
-    String delimiter = "()[],.;:+*/-=<>`!#$%&'^ ";
+    // Include space, tab, and line breaks as delimiters so autocompletion triggers on keywords
+    // after spaces (e.g. "thru" and "do" in "for i:1 thru 10 do ...") and on new lines in
+    // multi-line command input.
+    String delimiter = "()[],.;:+*/-=<>`!#$%&'^ \n\r\t";
     public int findTokenStart(CharSequence text, int cursor) {
         int i = cursor;
         while (i > 0 && delimiter.indexOf(text.charAt(i - 1))== -1) {

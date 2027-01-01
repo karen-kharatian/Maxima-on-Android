@@ -404,6 +404,19 @@ public class MainActivity extends AppCompatActivity implements
 					copyExample(mcmd);
 				}
 			}
+		} else if (CommandInputActivity.SENDER.equals(sender)) {
+			if (resultCode == RESULT_OK) {
+				String commandText = data.getStringExtra(CommandInputActivity.EXTRA_COMMAND_TEXT);
+				boolean submit = data.getBooleanExtra(CommandInputActivity.EXTRA_SUBMIT, false);
+				if (commandText != null) {
+					clearPendingSelectAll();
+					editText.setText(commandText);
+					editText.setSelection(commandText.length());
+				}
+				if (submit && commandText != null && !commandText.isEmpty()) {
+					submitCommand(commandText, true);
+				}
+			}
 		} else if (SessionsActivity.SENDER.equals(sender)) {
 			if (resultCode == RESULT_OK) {
 				String sessionId = data.getStringExtra(SessionsActivity.EXTRA_SESSION_ID);
@@ -593,6 +606,10 @@ public class MainActivity extends AppCompatActivity implements
 		if (enterB != null) {
 			enterB.setEnabled(!isComputing && !isRestarting);
 		}
+		CommandInputActivity inputActivity = CommandInputActivity.getActiveInstance();
+		if (inputActivity != null) {
+			inputActivity.onMainInputStateChanged();
+		}
 	}
 
 	private void applyWebViewTheme() {
@@ -632,6 +649,10 @@ public class MainActivity extends AppCompatActivity implements
 	@Override
 	protected void onDestroy() {
 		isExiting = true;
+		CommandInputActivity inputActivity = CommandInputActivity.getActiveInstance();
+		if (inputActivity != null) {
+			inputActivity.onMainInputStateChanged();
+		}
 		View root = findViewById(R.id.mainRoot);
 		if (root != null && root.getViewTreeObserver().isAlive()) {
 			root.getViewTreeObserver().removeOnGlobalLayoutListener(keyboardLayoutListener);
@@ -1741,6 +1762,9 @@ public class MainActivity extends AppCompatActivity implements
 				submitCommand("kill(all);", false);
 			}
 			return true;
+		} else if (itemId == R.id.action_command_input) {
+			openCommandInput();
+			return true;
 		} else if (itemId == R.id.about) {
 			showHTML("file:///android_asset/about.html", R.string.menu_about);
 			return true;
@@ -1775,6 +1799,19 @@ public class MainActivity extends AppCompatActivity implements
 
 	static MainActivity getActiveInstance() {
 		return activeInstanceRef.get();
+	}
+
+	boolean canSubmitInput() {
+		return !isComputing && !isRestarting && !isExiting;
+	}
+
+	private void openCommandInput() {
+		Intent intent = new Intent(this, CommandInputActivity.class);
+		if (editText != null) {
+			intent.putExtra(CommandInputActivity.EXTRA_COMMAND_TEXT,
+					editText.getText().toString());
+		}
+		this.startActivityForResult(intent, 0);
 	}
 
 	boolean canManageSessions() {

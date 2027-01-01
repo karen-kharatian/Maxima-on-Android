@@ -5,12 +5,17 @@
         android:id="@+id/action_new_session"
         android:icon="@drawable/ic_new_window"
         android:title="@string/menu_new_session"
-        app:showAsAction="ifRoom" />
+        app:showAsAction="always" />
     <item
         android:id="@+id/action_reset_or_stop"
         android:icon="@drawable/ic_reset"
         android:title="@string/menu_reset_session"
-        app:showAsAction="ifRoom" />
+        app:showAsAction="always" />
+    <item
+        android:id="@+id/action_command_input"
+        android:icon="@drawable/ic_edit_note"
+        android:title="@string/menu_command_input"
+        app:showAsAction="always" />
     <item
         android:id="@+id/man"
         android:titleCondensed="Man"

@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/commandInputContainer"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="?android:attr/colorBackground">
+
+    <!-- Use textVisiblePassword so IMEs (e.g. Gboard) keep the dedicated number row visible without autocorrect. -->
+    <MultiAutoCompleteTextView
+        android:id="@+id/commandInputEditText"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@android:color/transparent"
+        android:clipToPadding="false"
+        android:dropDownAnchor="@id/completionAnchor"
+        android:dropDownWidth="match_parent"
+        android:gravity="top|start"
+        android:hint="@string/command_input_hint"
+        android:imeOptions="flagNoEnterAction|flagNoExtractUi"
+        android:importantForAutofill="no"
+        android:inputType="text|textMultiLine|textVisiblePassword|textNoSuggestions"
+        android:keepScreenOn="true"
+        android:overScrollMode="ifContentScrolls"
+        android:padding="16dp"
+        android:scrollHorizontally="false"
+        android:scrollbars="vertical"
+        android:textColor="?android:attr/textColorPrimary" />
+
+    <!-- Anchor positioned near the active cursor line so the autocomplete dropdown stays visible. -->
+    <View
+        android:id="@+id/completionAnchor"
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:importantForAccessibility="no"
+        android:visibility="invisible" />
+
+</FrameLayout>
