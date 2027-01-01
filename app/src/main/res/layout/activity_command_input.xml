@@ -15,7 +15,6 @@
         android:dropDownAnchor="@id/completionAnchor"
         android:dropDownWidth="match_parent"
         android:gravity="top|start"
-        android:hint="@string/command_input_hint"
         android:imeOptions="flagNoEnterAction|flagNoExtractUi"
         android:importantForAutofill="no"
         android:inputType="text|textMultiLine|textVisiblePassword|textNoSuggestions"

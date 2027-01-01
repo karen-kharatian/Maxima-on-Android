@@ -2,6 +2,16 @@
 <menu xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
     <item
+        android:id="@+id/action_clear_command"
+        android:icon="@drawable/ic_delete_sweep"
+        android:title="@string/action_clear"
+        app:showAsAction="always" />
+    <item
+        android:id="@+id/action_open_manual"
+        android:icon="@drawable/ic_menu_book"
+        android:title="@string/menu_manual"
+        app:showAsAction="always" />
+    <item
         android:id="@+id/action_send_command"
         android:icon="@drawable/ic_send"
         android:title="@string/action_send"

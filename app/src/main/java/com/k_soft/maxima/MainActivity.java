@@ -857,6 +857,17 @@ public class MainActivity extends AppCompatActivity implements
 		copyExampleInputToInputArea();
 	}
 
+	void queueExampleCommands(String[] commands, int nextIndex) {
+		if (commands != null && nextIndex < commands.length) {
+			mcmdArray = commands;
+			mcmdArrayIndex = nextIndex;
+		} else {
+			mcmdArray = null;
+			mcmdArrayIndex = 0;
+		}
+		invalidateOptionsMenu();
+	}
+
 	private boolean hasNextExample() {
 		return mcmdArray != null && mcmdArrayIndex < mcmdArray.length;
 	}
@@ -1537,13 +1548,17 @@ public class MainActivity extends AppCompatActivity implements
 		this.startActivity(intent);
 	}
 
-	private void showManual() {
+	Intent createManualIntent() {
 		Intent intent = new Intent(this, ManualActivity.class);
 		intent.setAction(Intent.ACTION_VIEW);
 		intent.putExtra("url", manURL);
 		intent.putExtra("manLangChanged", manLangChanged);
 		manLangChanged = false;
-		this.startActivityForResult(intent, 0);
+		return intent;
+	}
+
+	private void showManual() {
+		this.startActivityForResult(createManualIntent(), 0);
 	}
 
 	private File graphFile() {

@@ -51,6 +51,7 @@ public final class CommandInputActivity extends AppCompatActivity {
     static final String SENDER = "CommandInputActivity";
     static final String EXTRA_COMMAND_TEXT = "command_text";
     static final String EXTRA_SUBMIT = "submit";
+    private static final int REQUEST_MANUAL = 100;
 
     // Active instance reference so MainActivity can update the toolbar Send state in real time.
     private static WeakReference<CommandInputActivity> activeInstanceRef =
@@ -61,6 +62,7 @@ public final class CommandInputActivity extends AppCompatActivity {
     private View completionAnchor;
     private ArrayAdapter<String> completionAdapter;
     private boolean hasFinished = false;
+    private boolean lastInputEmpty = true;
 
     private final Runnable updateAnchorRunnable = new Runnable() {
         @Override
@@ -106,8 +108,34 @@ public final class CommandInputActivity extends AppCompatActivity {
             inputEditText.setSelection(inputEditText.getText().length());
         }
 
+        lastInputEmpty = inputEditText.getText().length() == 0;
         inputEditText.requestFocus();
         inputEditText.post(updateAnchorRunnable);
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQUEST_MANUAL && resultCode == RESULT_OK && data != null) {
+            String sender = data.getStringExtra("sender");
+            if (ManualActivity.SENDER.equals(sender)) {
+                String mcmd = data.getStringExtra("maxima command");
+                if (mcmd != null) {
+                    String[] commands = MaximaText.exampleCommands(mcmd);
+                    if (commands.length > 0 && inputEditText != null) {
+                        MainActivity main = MainActivity.getActiveInstance();
+                        if (main != null) {
+                            main.queueExampleCommands(commands, 1);
+                        }
+                        inputEditText.setText(commands[0]);
+                        inputEditText.setSelection(commands[0].length());
+                        inputEditText.requestFocus();
+                        lastInputEmpty = inputEditText.getText().length() == 0;
+                        invalidateOptionsMenu();
+                    }
+                }
+            }
+        }
     }
 
     @Override
@@ -123,10 +151,11 @@ public final class CommandInputActivity extends AppCompatActivity {
         if (completionAdapter != null) {
             completionAdapter.notifyDataSetChanged();
         }
-        invalidateOptionsMenu();
         if (inputEditText != null) {
+            lastInputEmpty = inputEditText.getText().length() == 0;
             inputEditText.post(updateAnchorRunnable);
         }
+        invalidateOptionsMenu();
     }
 
     @Override
@@ -157,6 +186,31 @@ public final class CommandInputActivity extends AppCompatActivity {
     private boolean canSend() {
         MainActivity main = MainActivity.getActiveInstance();
         return main != null && main.canSubmitInput();
+    }
+
+    private void openManual() {
+        if (inputEditText != null) {
+            inputEditText.dismissDropDown();
+        }
+        MainActivity main = MainActivity.getActiveInstance();
+        Intent intent;
+        if (main != null) {
+            intent = main.createManualIntent();
+        } else {
+            SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(this);
+            String fallbackUrl = "file:///android_asset/maxima-doc/en/index.html";
+            String url = prefs.getString("manURL", fallbackUrl);
+            String migrated = MaximaText.migratedManualUrl(url);
+            if (migrated != null) {
+                url = migrated;
+                prefs.edit().putString("manURL", url).apply();
+            }
+            intent = new Intent(this, ManualActivity.class);
+            intent.setAction(Intent.ACTION_VIEW);
+            intent.putExtra("url", url);
+            intent.putExtra("manLangChanged", true);
+        }
+        startActivityForResult(intent, REQUEST_MANUAL);
     }
 
     private void applyInputPreferences() {
@@ -208,6 +262,11 @@ public final class CommandInputActivity extends AppCompatActivity {
 
             @Override
             public void afterTextChanged(Editable s) {
+                boolean isEmpty = s == null || s.length() == 0;
+                if (isEmpty != lastInputEmpty) {
+                    lastInputEmpty = isEmpty;
+                    invalidateOptionsMenu();
+                }
                 updateCompletionAnchor();
                 inputEditText.removeCallbacks(updateAnchorRunnable);
                 inputEditText.post(updateAnchorRunnable);
@@ -267,6 +326,15 @@ public final class CommandInputActivity extends AppCompatActivity {
 
     @Override
     public boolean onPrepareOptionsMenu(Menu menu) {
+        MenuItem clearItem = menu.findItem(R.id.action_clear_command);
+        if (clearItem != null) {
+            boolean enabled = inputEditText != null && inputEditText.getText().length() > 0;
+            clearItem.setEnabled(enabled);
+            Drawable icon = clearItem.getIcon();
+            if (icon != null) {
+                icon.mutate().setAlpha(enabled ? 255 : 130);
+            }
+        }
         MenuItem sendItem = menu.findItem(R.id.action_send_command);
         if (sendItem != null) {
             boolean enabled = canSend();
@@ -284,6 +352,15 @@ public final class CommandInputActivity extends AppCompatActivity {
         int id = item.getItemId();
         if (id == android.R.id.home) {
             finishWithResult(false);
+            return true;
+        } else if (id == R.id.action_clear_command) {
+            if (inputEditText != null) {
+                inputEditText.dismissDropDown();
+                inputEditText.setText("");
+            }
+            return true;
+        } else if (id == R.id.action_open_manual) {
+            openManual();
             return true;
         } else if (id == R.id.action_send_command) {
             if (!canSend()) {
