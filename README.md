@@ -37,13 +37,13 @@ This fork is licensed under GPLv3 or later.
 
 ---
 
-## ✨ Overview
+## Overview
 
 **Maxima on Android** (MoA) brings the [Maxima](https://maxima.sourceforge.io/) computer algebra system to Android devices. The app runs Maxima, Gnuplot and QEPCAD B as native programs for `arm64-v8a` and `x86_64`, and displays the Maxima manual and MathJax-rendered output in web views.
 
 <img src="https://img.itch.zone/aW1hZ2UvNTU1NDEzNC8zNTY3MjA4NC5wbmc=/original/LH4eDq.png" width="20%" /><img src="https://img.itch.zone/aW1hZ2UvNTU1NDEzNC8zNTY3MjA4My5wbmc=/original/0q3P33.png" width="20%" /><img src="https://img.itch.zone/aW1hZ2UvNTU1NDEzNC8zNTI5NDIyNC5wbmc=/original/s3srfq.png" width="20%" /><img src="https://img.itch.zone/aW1hZ2UvNTU1NDEzNC8zNTE4Njk3My5wbmc=/original/%2ByMNfC.png" width="20%" /><img src="https://img.itch.zone/aW1hZ2UvNTU1NDEzNC8zNTE4Njk2My5wbmc=/original/lB3YH8.png" width="20%" />
 
-## 📋 System Requirements
+## System Requirements
 
 ### Android Device (Runtime)
 * **Operating System:** Android 7.0 (API level 24) or higher *(targets API level 37)*
@@ -65,7 +65,7 @@ This fork is licensed under GPLv3 or later.
 
 ---
 
-## 🧩 Bundled components
+## Bundled components
 
 | Component | Original MoA |  This fork  |
 |-----------|:------------:|:-----------:|
@@ -78,9 +78,9 @@ This fork is licensed under GPLv3 or later.
 
 ---
 
-## 👥 Contributors
+## Contributors
 
-### 🛠️ [Karen Kharatian](https://github.com/karen-kharatian/Maxima-on-Android) — maintainer and developer of the fork
+### [Karen Kharatian](https://github.com/karen-kharatian/Maxima-on-Android) — maintainer and developer of the fork
 
 Maintains and actively develops this fork, modernizing its architecture, user interface, and build system while keeping bundled components up to date:
 
@@ -120,17 +120,17 @@ Maintains and actively develops this fork, modernizing its architecture, user in
 - **Release optimization:** Enabled code minification and resource shrinking for release builds with ProGuard rules.
 - **Cleanup:** Removed obsolete and unnecessary files.
 
-### 🔬 [Szabolcs Rozgonyi](https://github.com/rszabolcs/Maxima-on-Android-AS) — native build instructions
+### [Szabolcs Rozgonyi](https://github.com/rszabolcs/Maxima-on-Android-AS) — native build instructions
 
 Authored the comprehensive, reproducible native build instructions and Docker cross-compilation pipeline, documenting step by step how to compile all 64-bit native binaries (`arm64-v8a`, `x86_64`) with 16 KB page-size support.
 
-### 🏛️ [Yasuaki Honda](https://github.com/YasuakiHonda/Maxima-on-Android-AS) — original author
+### [Yasuaki Honda](https://github.com/YasuakiHonda/Maxima-on-Android-AS) — original author
 
 Yasuaki Honda is the original author of Maxima on Android and developed it up to version **3.2.1**. He released the code under the **GNU GPL, version 2**.
 
 ---
 
-#### 📜 Original Author's Notice
+#### Original Author's Notice
 
 Source code distribution of Maxima on Android
 written by Yasuaki Honda (yasuaki.honda@gmail.com)
