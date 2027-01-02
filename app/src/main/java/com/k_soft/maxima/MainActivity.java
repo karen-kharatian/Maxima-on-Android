@@ -56,7 +56,6 @@ import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.ValueCallback;
 import android.webkit.WebResourceRequest;
-import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.ArrayAdapter;
@@ -99,8 +98,8 @@ import java.util.regex.Pattern;
 
 public class MainActivity extends AppCompatActivity implements
 		TextView.OnEditorActionListener, OnTouchListener {
-	boolean inited=false; /* expSize initialize is done or not */
-	String[] mcmdArray = null; /* manual example input will be stored. */
+	boolean inited=false; /* True once the formula font size has been applied to the WebView. */
+	String[] mcmdArray = null; /* Commands of the current example, entered one at a time. */
 	int mcmdArrayIndex = 0;
 	String maximaURL = null;
 	String manen = "file:///android_asset/maxima-doc/en/index.html";
@@ -231,7 +230,7 @@ public class MainActivity extends AppCompatActivity implements
 					}
 					if (Math.abs(newScale - desiredScale) <= SCALE_EPSILON) {
 						if (sawScaleChangeForResize) {
-							finishScaleRestore(view, desiredScale);
+							finishScaleRestore(view);
 						}
 					} else if (now >= nextZoomRetryAt) {
 						view.removeCallbacks(relayoutAfterZoom);
@@ -243,8 +242,16 @@ public class MainActivity extends AppCompatActivity implements
 					return;
 				}
 				pendingScaleRestore = false;
+				if (!userTouchedSinceResize) {
+					// The user has not touched the page since the resize, so this is a late
+					// rescale by WebView itself. Undo it instead of adopting the new scale.
+					if (Math.abs(newScale - desiredScale) > SCALE_EPSILON) {
+						beginScaleRestore(view);
+					}
+					return;
+				}
 				desiredScale = newScale;
-				// Re-wrap text and formulas once the pinch gesture has settled.
+				// Re-wrap text and formulas once zooming has settled.
 				view.removeCallbacks(relayoutAfterZoom);
 				view.postDelayed(relayoutAfterZoom, 400);
 			}
@@ -259,7 +266,7 @@ public class MainActivity extends AppCompatActivity implements
 				// With wide viewport enabled (see onCreate) the layout width no longer follows the
 				// initial scale, so set the body width explicitly to the visible width in CSS px
 				// (view width / scale) minus the default 8px body margins. Text and formulas then wrap
-				// at the screen edge exactly as before. window.innerWidth is not used because with a
+				// at the screen edge. window.innerWidth is not used because with a
 				// wide viewport it does not reliably report the visible width.
 				applyLayoutWidth(sc, false);
 				refreshContentSize(null);
@@ -282,8 +289,6 @@ public class MainActivity extends AppCompatActivity implements
 		// Same viewport mode as the manual: the minimum zoom is then not pinned to the saved scale.
 		webview.getSettings().setUseWideViewPort(true);
 		webview.getSettings().setLoadWithOverviewMode(true);
-		// Disable WebView text autosizing so orientation width changes do not inflate text.
-		webview.getSettings().setLayoutAlgorithm(WebSettings.LayoutAlgorithm.NORMAL);
 		// The wide layout viewport is larger than the visible area, which would let the user scroll
 		// through an empty page area. Keep scrolling within the real content instead.
 		webview.setOnScrollChangeListener(new View.OnScrollChangeListener() {
@@ -467,7 +472,7 @@ public class MainActivity extends AppCompatActivity implements
 			}
 		} else if (DataInstallerActivity.SENDER.equals(sender)) {
 			if (resultCode == RESULT_OK) {
-				/* everything is installed properly. */
+				/* Everything has been installed successfully. */
 				mvers.saveVersToSharedPrefs(this);
 				saveInstalledAppVersionCode();
 				final int gen = sessionGeneration.get();
@@ -1088,6 +1093,8 @@ public class MainActivity extends AppCompatActivity implements
 	private int lastOrientation = Configuration.ORIENTATION_UNDEFINED;
 	private boolean pendingScaleRestore = false;
 	private boolean sawScaleChangeForResize = false;
+	/* False from a width change until the next touch: scale changes in between are not user zoom. */
+	private boolean userTouchedSinceResize = true;
 	private long scaleRestoreGraceEnd = 0L;
 	private long scaleRestoreDeadline = 0L;
 	private long nextZoomRetryAt = 0L;
@@ -1120,6 +1127,7 @@ public class MainActivity extends AppCompatActivity implements
 	private void beginScaleRestore(View v) {
 		long now = SystemClock.uptimeMillis();
 		pendingScaleRestore = true;
+		userTouchedSinceResize = false;
 		sawScaleChangeForResize = false;
 		scaleRestoreAttempts = 0;
 		nextZoomRetryAt = 0L;
@@ -1137,6 +1145,9 @@ public class MainActivity extends AppCompatActivity implements
 			return;
 		}
 		long now = SystemClock.uptimeMillis();
+		// A continuous resize (e.g. dragging the split-screen divider) gets a fresh set of attempts.
+		userTouchedSinceResize = false;
+		scaleRestoreAttempts = 0;
 		scaleRestoreGraceEnd = Math.max(scaleRestoreGraceEnd, now + SCALE_RESTORE_GRACE_MS);
 		scaleRestoreDeadline = Math.max(scaleRestoreDeadline, now + SCALE_RESTORE_WINDOW_MS);
 		updateViewportWidthIfNeeded(v.getWidth());
@@ -1156,12 +1167,12 @@ public class MainActivity extends AppCompatActivity implements
 			long now = SystemClock.uptimeMillis();
 			float currentScale = webview.getScale();
 			if (currentScale <= 0f || desiredScale <= 0f) {
-				finishScaleRestore(webview, desiredScale);
+				finishScaleRestore(webview);
 				return;
 			}
 			if (Math.abs(currentScale - desiredScale) <= SCALE_EPSILON) {
 				if (sawScaleChangeForResize || now >= scaleRestoreGraceEnd) {
-					finishScaleRestore(webview, desiredScale);
+					finishScaleRestore(webview);
 				} else {
 					// Wait briefly in case WebView applies its rotation rescale after onLayoutChange.
 					webview.removeCallbacks(this);
@@ -1176,8 +1187,8 @@ public class MainActivity extends AppCompatActivity implements
 				return;
 			}
 			if (scaleRestoreAttempts >= MAX_SCALE_RESTORE_ATTEMPTS || now > scaleRestoreDeadline) {
-				// Accept the actual scale only after retries/deadline expire.
-				finishScaleRestore(webview, currentScale);
+				// Give up for now, but keep desiredScale so the next resize tries again.
+				finishScaleRestore(webview);
 				return;
 			}
 			scaleRestoreAttempts++;
@@ -1190,17 +1201,15 @@ public class MainActivity extends AppCompatActivity implements
 		}
 	};
 
-	private void finishScaleRestore(WebView view, float settledScale) {
+	/** Ends the restore and re-wraps the page for the actual scale; desiredScale is not changed. */
+	private void finishScaleRestore(WebView view) {
 		pendingScaleRestore = false;
 		sawScaleChangeForResize = false;
 		scaleRestoreAttempts = 0;
 		nextZoomRetryAt = 0L;
-		if (settledScale > 0f) {
-			desiredScale = settledScale;
-		}
 		view.removeCallbacks(restoreScaleRunnable);
 		view.removeCallbacks(relayoutAfterZoom);
-		applyLayoutWidth(desiredScale, true);
+		applyLayoutWidth(webview.getScale(), true);
 	}
 
 	/** Re-wraps the page for the current zoom level after a pinch gesture has settled. */
@@ -1888,15 +1897,19 @@ public class MainActivity extends AppCompatActivity implements
 			int action = arg1.getActionMasked();
 			if (action == MotionEvent.ACTION_DOWN) {
 				awaitingImeAfterInputTap = false;
+				userTouchedSinceResize = true;
 			} else if (action == MotionEvent.ACTION_POINTER_DOWN && pendingScaleRestore) {
 				// Cancel automatic scale restore immediately when the user starts a pinch gesture.
 				pendingScaleRestore = false;
 				sawScaleChangeForResize = false;
 				nextZoomRetryAt = 0L;
 				webview.removeCallbacks(restoreScaleRunnable);
+				// Re-wrap even if this gesture ends up not changing the scale.
+				webview.removeCallbacks(relayoutAfterZoom);
+				webview.postDelayed(relayoutAfterZoom, 400);
 			} else if (action == MotionEvent.ACTION_UP) {
-				@SuppressWarnings("deprecation")
-				float sc = pendingScaleRestore ? desiredScale : webview.getScale();
+				// Save the user's chosen scale, which may differ from a failed restore.
+				float sc = desiredScale;
 				SharedPreferences settings = PreferenceManager
 						.getDefaultSharedPreferences(this);
 				Editor editor = settings.edit();

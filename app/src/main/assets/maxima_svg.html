@@ -194,7 +194,7 @@ under test directory. The name of the file is sample-dynamic-2.html -->
 				}
 			}
 			var makeOnclickRBT = function(etext) {
-				// etext should be an escaped text
+				// etext must already be escaped.
 				return function(ev) {
 					RBT(etext);
 				}
@@ -267,13 +267,13 @@ under test directory. The name of the file is sample-dynamic-2.html -->
 				var res;
 				var tnode;
 				if (res = textArray[i].match(re)) {
-					/* A string starting with input prompt. */
+					/* The line starts with an input prompt. */
 					tnode = document.createTextNode(res[0]);
 					(function(node) {
 						enqueue(function() { window.appendNode(node); });
 					})(tnode);
-					/* Input prompt was added as ordinary text. */
-					/* The rest is added as reusable maxima command */
+					/* The prompt has been added as plain text. */
+					/* Add the rest as a reusable Maxima command. */
 					window.UpdateInput(textArray[i].substring(res[0].length));
 				} else if (!(textArray[i] == "")) {
 					tnode = document.createTextNode(textArray[i]);
