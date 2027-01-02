@@ -75,7 +75,6 @@ public final class FontSizePreference extends DialogPreference {
     private TextView valueLabel;
     private TextView previewText;
     private WebView previewWebView;
-    private float previewWebScale = 1.5f;
 
     public FontSizePreference(Context context, AttributeSet attrs, int defStyleAttr, int defStyleRes) {
         super(context, attrs, defStyleAttr, defStyleRes);
@@ -269,10 +268,6 @@ public final class FontSizePreference extends DialogPreference {
     @SuppressLint("SetJavaScriptEnabled")
     private void setupFormulaPreview(Context context, boolean isDark) {
         previewText.setVisibility(View.GONE);
-
-        SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(context);
-        previewWebScale = prefs.getFloat(MainActivity.PREF_MAIN_SCALE, MainActivity.DEFAULT_MAIN_SCALE);
-
         // The WebView background matches the theme, so until MathJax has
         // typeset the formula (the formula element is hidden in the page)
         // the preview area is simply empty.
@@ -283,7 +278,8 @@ public final class FontSizePreference extends DialogPreference {
         previewWebView.getSettings().setAllowFileAccess(true);
         previewWebView.setVerticalScrollBarEnabled(false);
         previewWebView.setHorizontalScrollBarEnabled(true);
-        previewWebView.setInitialScale((int) (100 * previewWebScale));
+        SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(context);
+        previewWebView.setInitialScale((int) (100 * prefs.getFloat(MainActivity.PREF_MAIN_SCALE, MainActivity.DEFAULT_MAIN_SCALE)));
         previewWebView.setWebViewClient(new WebViewClient() {
             @Override
             public void onPageFinished(WebView view, String url) {
