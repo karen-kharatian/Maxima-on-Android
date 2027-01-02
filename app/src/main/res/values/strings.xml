@@ -70,6 +70,10 @@
     <string name="pref_manual_language_title">Manual language</string>
     <string name="pref_display_overflow_title">Display overflow</string>
     <string name="pref_theme_title">Theme</string>
+    <string name="menu_reset_settings">Reset to defaults</string>
+    <string name="reset_settings_title">Reset settings?</string>
+    <string name="reset_settings_message">All preferences and saved zoom levels (main screen and manual) will be reset to their defaults. Saved sessions will not be deleted.</string>
+    <string name="reset_settings_confirm">Reset</string>
     <string name="pref_input_font_size_title">Command input text size</string>
     <string name="pref_output_font_size_title">Result formula font size</string>
     <string name="pref_font_size_bound_format">%1$d %2$s</string>

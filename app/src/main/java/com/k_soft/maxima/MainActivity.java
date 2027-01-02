@@ -98,6 +98,8 @@ import java.util.regex.Pattern;
 
 public class MainActivity extends AppCompatActivity implements
 		TextView.OnEditorActionListener, OnTouchListener {
+	static final String PREF_MAIN_SCALE = "maxima main scale";
+	static final float DEFAULT_MAIN_SCALE = 1.75f;
 	boolean inited=false; /* True once the formula font size has been applied to the WebView. */
 	String[] mcmdArray = null; /* Commands of the current example, entered one at a time. */
 	int mcmdArrayIndex = 0;
@@ -259,7 +261,7 @@ public class MainActivity extends AppCompatActivity implements
 			public void onPageFinished(WebView view, String url) {
 				SharedPreferences settings = PreferenceManager
 						.getDefaultSharedPreferences(MainActivity.this);
-				float sc = settings.getFloat("maxima main scale", 1.75f);
+				float sc = settings.getFloat(PREF_MAIN_SCALE, DEFAULT_MAIN_SCALE);
 				desiredScale = sc;
 				pendingScaleRestore = false;
 				view.setInitialScale((int) (100 * sc));
@@ -279,7 +281,7 @@ public class MainActivity extends AppCompatActivity implements
 				applyDisplayOverflow(false);
 			}
 		});
-		float sc = settings.getFloat("maxima main scale", 1.75f);
+		float sc = settings.getFloat(PREF_MAIN_SCALE, DEFAULT_MAIN_SCALE);
 		desiredScale = sc;
 		lastOrientation = getResources().getConfiguration().orientation;
 		appliedViewportWidth = computeViewportWidthCss(0);
@@ -527,6 +529,11 @@ public class MainActivity extends AppCompatActivity implements
 		}
 		if (changedSettings.contains(ThemeHelper.PREF_KEY)) {
 			applyThemeToViews();
+		}
+		// The key also changes on every saved zoom; only its removal means "reset to default".
+		if (changedSettings.contains(PREF_MAIN_SCALE) && !sharedPrefs.contains(PREF_MAIN_SCALE)) {
+			desiredScale = DEFAULT_MAIN_SCALE;
+			beginScaleRestore(webview);
 		}
 		changedSettings.clear();
 	}
@@ -1088,7 +1095,7 @@ public class MainActivity extends AppCompatActivity implements
 	private int appliedCssWidth = -1;
 
 	/* User-chosen visual scale (physical px / CSS px) preserved across width changes such as rotation. */
-	private volatile float desiredScale = 1.75f;
+	private volatile float desiredScale = DEFAULT_MAIN_SCALE;
 	private volatile int appliedViewportWidth = 980;
 	private int lastOrientation = Configuration.ORIENTATION_UNDEFINED;
 	private boolean pendingScaleRestore = false;
@@ -1913,7 +1920,7 @@ public class MainActivity extends AppCompatActivity implements
 				SharedPreferences settings = PreferenceManager
 						.getDefaultSharedPreferences(this);
 				Editor editor = settings.edit();
-				editor.putFloat("maxima main scale", sc);
+				editor.putFloat(PREF_MAIN_SCALE, sc);
 				editor.apply();
 			}
 		}

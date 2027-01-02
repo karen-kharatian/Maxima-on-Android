@@ -49,6 +49,8 @@ import android.widget.Toast;
 
 public class ManualActivity extends AppCompatActivity implements OnTouchListener {
 	static final String SENDER = "ManualActivity";
+	private static final String PREF_SCALE = "man scale";
+	private static final float DEFAULT_SCALE = 1.0f;
 	WebView webview = null;
 	private final Handler mainHandler = new Handler(Looper.getMainLooper());
 	private Runnable pendingFinish = null;
@@ -84,7 +86,7 @@ public class ManualActivity extends AppCompatActivity implements OnTouchListener
 			public void onPageFinished(WebView view, String url) {
 				SharedPreferences settings = PreferenceManager
 						.getDefaultSharedPreferences(ManualActivity.this);
-				float sc = settings.getFloat("man scale", 1.0f);
+				float sc = settings.getFloat(PREF_SCALE, DEFAULT_SCALE);
 				view.setInitialScale((int) (100 * sc));
 				webview.postDelayed(new Runnable() {
 					@Override
@@ -115,7 +117,7 @@ public class ManualActivity extends AppCompatActivity implements OnTouchListener
 		});
 		SharedPreferences settings = PreferenceManager
 				.getDefaultSharedPreferences(this);
-		float sc = settings.getFloat("man scale", 1.0f);
+		float sc = settings.getFloat(PREF_SCALE, DEFAULT_SCALE);
 		webview.setInitialScale((int) (100 * sc));
 
 		webview.setOnTouchListener(this);
@@ -274,7 +276,7 @@ public class ManualActivity extends AppCompatActivity implements OnTouchListener
 			SharedPreferences settings = PreferenceManager
 					.getDefaultSharedPreferences(this);
 			Editor editor = settings.edit();
-			editor.putFloat("man scale", sc);
+			editor.putFloat(PREF_SCALE, sc);
 			editor.apply();
 		}
 		return false;

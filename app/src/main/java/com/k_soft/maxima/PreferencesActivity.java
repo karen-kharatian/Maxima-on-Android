@@ -31,7 +31,10 @@ import android.preference.ListPreference;
 import android.preference.Preference;
 import android.preference.PreferenceFragment;
 import android.preference.PreferenceManager;
+import android.view.Menu;
+import android.view.MenuItem;
 
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 
 public final class PreferencesActivity extends AppCompatActivity {
@@ -52,6 +55,52 @@ public final class PreferencesActivity extends AppCompatActivity {
     public boolean onSupportNavigateUp() {
         finish();
         return true;
+    }
+
+    @Override
+    public boolean onCreateOptionsMenu(Menu menu) {
+        getMenuInflater().inflate(R.menu.menu_preferences, menu);
+        return true;
+    }
+
+    @Override
+    public boolean onOptionsItemSelected(MenuItem item) {
+        if (item.getItemId() == R.id.action_reset_settings) {
+            confirmResetSettings();
+            return true;
+        }
+        return super.onOptionsItemSelected(item);
+    }
+
+    private void confirmResetSettings() {
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.reset_settings_title)
+                .setMessage(R.string.reset_settings_message)
+                .setNegativeButton(R.string.cancel, null)
+                .setPositiveButton(R.string.reset_settings_confirm, (dialog, which) -> resetSettings())
+                .show();
+    }
+
+    /**
+     * Restores all settings, including the saved zoom levels, to their defaults. Saved sessions
+     * are files and the installed data version is kept in another preference file, so neither
+     * is affected.
+     */
+    private void resetSettings() {
+        SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(this);
+        SharedPreferences.Editor editor = prefs.edit();
+        // Remove keys one by one: clear() would not report the changed keys to MainActivity.
+        for (String key : prefs.getAll().keySet()) {
+            editor.remove(key);
+        }
+        editor.apply();
+        PreferenceManager.setDefaultValues(this, R.xml.preferences, true);
+        // Rebuild the screen so that every item shows its default value.
+        getFragmentManager()
+                .beginTransaction()
+                .replace(android.R.id.content, new PreferencesFragment())
+                .commit();
+        ThemeHelper.apply(this);
     }
 
     /**
