@@ -14,7 +14,6 @@
         android:clipToPadding="false"
         android:dropDownAnchor="@id/completionAnchor"
         android:dropDownWidth="match_parent"
-        android:fontFamily="monospace"
         android:gravity="top|start"
         android:imeOptions="flagNoEnterAction|flagNoExtractUi"
         android:importantForAutofill="no"
