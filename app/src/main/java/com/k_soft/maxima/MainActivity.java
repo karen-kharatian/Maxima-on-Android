@@ -39,6 +39,7 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.os.SystemClock;
 import android.preference.PreferenceManager;
+import android.util.DisplayMetrics;
 import android.util.Log;
 import android.view.ContextThemeWrapper;
 import android.view.KeyEvent;
@@ -55,6 +56,7 @@ import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.ValueCallback;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.ArrayAdapter;
@@ -222,6 +224,26 @@ public class MainActivity extends AppCompatActivity implements
 			@Override
 			public void onScaleChanged(WebView view, float oldScale, float newScale) {
 				super.onScaleChanged(view, oldScale, newScale);
+				long now = SystemClock.uptimeMillis();
+				if (pendingScaleRestore && now <= scaleRestoreDeadline) {
+					if (Math.abs(newScale - oldScale) > SCALE_EPSILON) {
+						sawScaleChangeForResize = true;
+					}
+					if (Math.abs(newScale - desiredScale) <= SCALE_EPSILON) {
+						if (sawScaleChangeForResize) {
+							finishScaleRestore(view, desiredScale);
+						}
+					} else if (now >= nextZoomRetryAt) {
+						view.removeCallbacks(relayoutAfterZoom);
+						view.removeCallbacks(restoreScaleRunnable);
+						view.post(restoreScaleRunnable);
+					} else {
+						view.removeCallbacks(relayoutAfterZoom);
+					}
+					return;
+				}
+				pendingScaleRestore = false;
+				desiredScale = newScale;
 				// Re-wrap text and formulas once the pinch gesture has settled.
 				view.removeCallbacks(relayoutAfterZoom);
 				view.postDelayed(relayoutAfterZoom, 400);
@@ -231,6 +253,8 @@ public class MainActivity extends AppCompatActivity implements
 				SharedPreferences settings = PreferenceManager
 						.getDefaultSharedPreferences(MainActivity.this);
 				float sc = settings.getFloat("maxima main scale", 1.75f);
+				desiredScale = sc;
+				pendingScaleRestore = false;
 				view.setInitialScale((int) (100 * sc));
 				// With wide viewport enabled (see onCreate) the layout width no longer follows the
 				// initial scale, so set the body width explicitly to the visible width in CSS px
@@ -249,12 +273,17 @@ public class MainActivity extends AppCompatActivity implements
 			}
 		});
 		float sc = settings.getFloat("maxima main scale", 1.75f);
+		desiredScale = sc;
+		lastOrientation = getResources().getConfiguration().orientation;
+		appliedViewportWidth = computeViewportWidthCss(0);
 		webview.setInitialScale((int) (100 * sc));
 		webview.getSettings().setBuiltInZoomControls(true);
 		webview.getSettings().setDisplayZoomControls(false);
 		// Same viewport mode as the manual: the minimum zoom is then not pinned to the saved scale.
 		webview.getSettings().setUseWideViewPort(true);
 		webview.getSettings().setLoadWithOverviewMode(true);
+		// Disable WebView text autosizing so orientation width changes do not inflate text.
+		webview.getSettings().setLayoutAlgorithm(WebSettings.LayoutAlgorithm.NORMAL);
 		// The wide layout viewport is larger than the visible area, which would let the user scroll
 		// through an empty page area. Keep scrolling within the real content instead.
 		webview.setOnScrollChangeListener(new View.OnScrollChangeListener() {
@@ -279,10 +308,20 @@ public class MainActivity extends AppCompatActivity implements
 			@Override
 			public void onLayoutChange(View v, int left, int top, int right, int bottom,
 									   int oldLeft, int oldTop, int oldRight, int oldBottom) {
-				if (bottom - top == oldBottom - oldTop) {
+				int newWidth = right - left;
+				int oldWidth = oldRight - oldLeft;
+				boolean widthChanged = oldWidth > 0 && newWidth > 0 && newWidth != oldWidth;
+				boolean heightChanged = (bottom - top) != (oldBottom - oldTop);
+				if (!widthChanged && !heightChanged) {
 					return;
 				}
 				lastWebViewResize = SystemClock.uptimeMillis();
+				if (widthChanged) {
+					ensureScaleRestoreForResize(v);
+				}
+				if (!heightChanged) {
+					return;
+				}
 				v.postDelayed(new Runnable() {
 					@Override
 					public void run() {
@@ -492,6 +531,13 @@ public class MainActivity extends AppCompatActivity implements
 		return ThemeHelper.isDarkMode(this);
 	}
 
+	/** Exposes a layout viewport width wide enough to keep desiredScale valid in both orientations. */
+	@JavascriptInterface
+	public int getViewportWidth() {
+		appliedViewportWidth = computeViewportWidthCss(0);
+		return appliedViewportWidth;
+	}
+
 	/** Exposes the displayOverflow preference ("linebreak" or "scroll") to maxima_svg.html. */
 	@JavascriptInterface
 	public String getDisplayOverflow() {
@@ -505,6 +551,13 @@ public class MainActivity extends AppCompatActivity implements
 	@Override
 	public void onConfigurationChanged(Configuration newConfig) {
 		super.onConfigurationChanged(newConfig);
+		if (newConfig.orientation != lastOrientation) {
+			lastOrientation = newConfig.orientation;
+			if (webview != null && webview.getWidth() > 0) {
+				// Arm before WebView.onSizeChanged fires so onScaleChanged cannot overwrite desiredScale.
+				beginScaleRestore(webview);
+			}
+		}
 		// MainActivity opts out of uiMode recreation to keep Maxima running, so update colors in place.
 		applyThemeToViews();
 	}
@@ -1028,6 +1081,127 @@ public class MainActivity extends AppCompatActivity implements
 
 	/* Layout width (CSS px) last applied to the page body; used to skip no-op relayouts. */
 	private int appliedCssWidth = -1;
+
+	/* User-chosen visual scale (physical px / CSS px) preserved across width changes such as rotation. */
+	private volatile float desiredScale = 1.75f;
+	private volatile int appliedViewportWidth = 980;
+	private int lastOrientation = Configuration.ORIENTATION_UNDEFINED;
+	private boolean pendingScaleRestore = false;
+	private boolean sawScaleChangeForResize = false;
+	private long scaleRestoreGraceEnd = 0L;
+	private long scaleRestoreDeadline = 0L;
+	private long nextZoomRetryAt = 0L;
+	private int scaleRestoreAttempts = 0;
+	private static final float SCALE_EPSILON = 0.005f;
+	private static final long SCALE_RESTORE_GRACE_MS = 350L;
+	private static final long SCALE_RESTORE_RETRY_INTERVAL_MS = 260L;
+	private static final long SCALE_RESTORE_WINDOW_MS = 2000L;
+	private static final int MAX_SCALE_RESTORE_ATTEMPTS = 4;
+
+	/** Computes a layout viewport width in CSS px so landscape does not clamp minScale above desiredScale. */
+	private int computeViewportWidthCss(int viewWidthPx) {
+		DisplayMetrics dm = getResources().getDisplayMetrics();
+		int maxSidePx = Math.max(Math.max(dm.widthPixels, dm.heightPixels), viewWidthPx);
+		float minAllowedScale = Math.max(0.25f, Math.min(desiredScale * 0.5f, 0.75f));
+		int widthCss = (int) Math.ceil(maxSidePx / minAllowedScale);
+		return Math.max(980, Math.min(widthCss, 8192));
+	}
+
+	private void updateViewportWidthIfNeeded(int viewWidthPx) {
+		int requiredViewportWidth = computeViewportWidthCss(viewWidthPx);
+		if (requiredViewportWidth > appliedViewportWidth) {
+			appliedViewportWidth = requiredViewportWidth;
+			webview.evaluateJavascript(
+					"if (window.SetViewportWidth) window.SetViewportWidth(" + requiredViewportWidth + ");",
+					null);
+		}
+	}
+
+	private void beginScaleRestore(View v) {
+		long now = SystemClock.uptimeMillis();
+		pendingScaleRestore = true;
+		sawScaleChangeForResize = false;
+		scaleRestoreAttempts = 0;
+		nextZoomRetryAt = 0L;
+		scaleRestoreGraceEnd = now + SCALE_RESTORE_GRACE_MS;
+		scaleRestoreDeadline = now + SCALE_RESTORE_WINDOW_MS;
+		updateViewportWidthIfNeeded(v.getWidth());
+		v.removeCallbacks(relayoutAfterZoom);
+		v.removeCallbacks(restoreScaleRunnable);
+		v.postDelayed(restoreScaleRunnable, 50);
+	}
+
+	private void ensureScaleRestoreForResize(View v) {
+		if (!pendingScaleRestore) {
+			beginScaleRestore(v);
+			return;
+		}
+		long now = SystemClock.uptimeMillis();
+		scaleRestoreGraceEnd = Math.max(scaleRestoreGraceEnd, now + SCALE_RESTORE_GRACE_MS);
+		scaleRestoreDeadline = Math.max(scaleRestoreDeadline, now + SCALE_RESTORE_WINDOW_MS);
+		updateViewportWidthIfNeeded(v.getWidth());
+		if (now >= nextZoomRetryAt) {
+			v.removeCallbacks(restoreScaleRunnable);
+			v.postDelayed(restoreScaleRunnable, 50);
+		}
+	}
+
+	private final Runnable restoreScaleRunnable = new Runnable() {
+		@SuppressWarnings("deprecation")
+		@Override
+		public void run() {
+			if (!pendingScaleRestore || webview == null || webview.getWidth() <= 0) {
+				return;
+			}
+			long now = SystemClock.uptimeMillis();
+			float currentScale = webview.getScale();
+			if (currentScale <= 0f || desiredScale <= 0f) {
+				finishScaleRestore(webview, desiredScale);
+				return;
+			}
+			if (Math.abs(currentScale - desiredScale) <= SCALE_EPSILON) {
+				if (sawScaleChangeForResize || now >= scaleRestoreGraceEnd) {
+					finishScaleRestore(webview, desiredScale);
+				} else {
+					// Wait briefly in case WebView applies its rotation rescale after onLayoutChange.
+					webview.removeCallbacks(this);
+					webview.postDelayed(this, 80);
+				}
+				return;
+			}
+			if (now < nextZoomRetryAt && now <= scaleRestoreDeadline) {
+				// Let the in-flight zoomBy transition settle instead of stacking calls mid-animation.
+				webview.removeCallbacks(this);
+				webview.postDelayed(this, Math.max(16L, nextZoomRetryAt - now));
+				return;
+			}
+			if (scaleRestoreAttempts >= MAX_SCALE_RESTORE_ATTEMPTS || now > scaleRestoreDeadline) {
+				// Accept the actual scale only after retries/deadline expire.
+				finishScaleRestore(webview, currentScale);
+				return;
+			}
+			scaleRestoreAttempts++;
+			sawScaleChangeForResize = true;
+			nextZoomRetryAt = now + SCALE_RESTORE_RETRY_INTERVAL_MS;
+			float factor = Math.max(0.01f, Math.min(100.0f, desiredScale / currentScale));
+			webview.zoomBy(factor);
+			webview.removeCallbacks(this);
+			webview.postDelayed(this, SCALE_RESTORE_RETRY_INTERVAL_MS);
+		}
+	};
+
+	private void finishScaleRestore(WebView view, float settledScale) {
+		pendingScaleRestore = false;
+		sawScaleChangeForResize = false;
+		scaleRestoreAttempts = 0;
+		nextZoomRetryAt = 0L;
+		if (settledScale > 0f) {
+			desiredScale = settledScale;
+		}
+		view.removeCallbacks(restoreScaleRunnable);
+		view.removeCallbacks(relayoutAfterZoom);
+		applyLayoutWidth(desiredScale, true);
+	}
 
 	/** Re-wraps the page for the current zoom level after a pinch gesture has settled. */
 	private final Runnable relayoutAfterZoom = new Runnable() {
@@ -1710,17 +1884,25 @@ public class MainActivity extends AppCompatActivity implements
 
 	@Override
 	public boolean onTouch(View arg0, MotionEvent arg1) {
-		if (arg0 == webview && arg1.getAction() == MotionEvent.ACTION_DOWN) {
-			awaitingImeAfterInputTap = false;
-		}
-		if ((arg0 == webview) && (arg1.getAction() == MotionEvent.ACTION_UP)) {
-			@SuppressWarnings("deprecation")
-			float sc = webview.getScale();
-			SharedPreferences settings = PreferenceManager
-					.getDefaultSharedPreferences(this);
-			Editor editor = settings.edit();
-			editor.putFloat("maxima main scale", sc);
-			editor.apply();
+		if (arg0 == webview) {
+			int action = arg1.getActionMasked();
+			if (action == MotionEvent.ACTION_DOWN) {
+				awaitingImeAfterInputTap = false;
+			} else if (action == MotionEvent.ACTION_POINTER_DOWN && pendingScaleRestore) {
+				// Cancel automatic scale restore immediately when the user starts a pinch gesture.
+				pendingScaleRestore = false;
+				sawScaleChangeForResize = false;
+				nextZoomRetryAt = 0L;
+				webview.removeCallbacks(restoreScaleRunnable);
+			} else if (action == MotionEvent.ACTION_UP) {
+				@SuppressWarnings("deprecation")
+				float sc = pendingScaleRestore ? desiredScale : webview.getScale();
+				SharedPreferences settings = PreferenceManager
+						.getDefaultSharedPreferences(this);
+				Editor editor = settings.edit();
+				editor.putFloat("maxima main scale", sc);
+				editor.apply();
+			}
 		}
 		return false;
 	}

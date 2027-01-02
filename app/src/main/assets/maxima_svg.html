@@ -11,8 +11,26 @@
 under test directory. The name of the file is sample-dynamic-2.html -->
 
 <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
+<meta id="moa-viewport" name="viewport" content="width=980" />
+<script>
+  (function() {
+    window.SetViewportWidth = function(widthCss) {
+      var vpMeta = document.getElementById("moa-viewport");
+      if (vpMeta && widthCss > 0) {
+        vpMeta.setAttribute("content", "width=" + Math.round(widthCss));
+      }
+    };
+    if (window.MOA && window.MOA.getViewportWidth) {
+      window.SetViewportWidth(window.MOA.getViewportWidth());
+    }
+  })();
+</script>
 
 <style type="text/css">
+  html, body {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
   body {
     background-color: #ffffff;
     color: #111111;
